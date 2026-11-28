@@ -1,0 +1,42 @@
+databases:
+  - name: nyaya-ai-free-db
+    plan: free
+    region: virginia
+    version: 18
+
+services:
+  - type: web
+    name: nyaya-ai-backend
+    runtime: python
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: BACKEND_PORT
+        value: "10000"
+      - key: JWT_SECRET
+        generateValue: true
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nyaya-ai-free-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: '["https://nyaya-ai-v2-r3zx.vercel.app"]'
+      - key: OCR_LANG
+        value: en
+      - key: OCR_USE_GPU
+        value: "false"
+      - key: EMBEDDING_ENABLED
+        value: "false"
+      - key: UPLOAD_DIR
+        value: ./data/uploads
+      - key: MAX_UPLOAD_MB
+        value: "20"
