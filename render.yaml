@@ -2,7 +2,6 @@ databases:
   - name: nyaya-ai-free-db
     plan: free
     region: virginia
-    version: 18
 
 services:
   - type: web
