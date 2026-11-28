@@ -43,41 +43,85 @@ The platform does NOT replace lawyers — it acts as an intelligent legal compan
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  visitor(["Visitor<br/>Browser"]):::surface
+
+  subgraph edge["01 · Web entry"]
+    direction TB
+    proxy["Caddy reverse proxy<br/>:81 · routes by path"]:::edgeNode
+    web["Next.js 16<br/>Landing page · workspace · auth"]:::surface
+    api["FastAPI<br/>REST API · JWT auth"]:::service
+    proxy -->|web routes| web
+    proxy -->|/api/*| api
+    web -. "local development rewrite" .-> api
+  end
+
+  visitor -->|page request| proxy
+  visitor -->|same-origin API request| proxy
+
+  subgraph app["02 · Application services"]
+    direction TB
+    auth["Auth<br/>bcrypt · JWT"]:::service
+    documents["Documents<br/>upload · ownership · status"]:::service
+    assistant["Legal assistant<br/>review-gated retrieval"]:::service
+    tools["Preparation tools<br/>workflows · drafts"]:::service
+    api --> auth
+    api --> documents
+    api --> assistant
+    api --> tools
+  end
+
+  subgraph ai["03 · AI & evidence"]
+    direction TB
+    ocr["OCR<br/>PaddleOCR · optional"]:::aiNode
+    analysis["Document analysis<br/>validated structured output"]:::aiNode
+    workflow["Workflow generation<br/>model or labeled fallback"]:::aiNode
+    review["Reviewed legal sources<br/>allowlist · dated review · hashes"]:::reviewNode
+    embeddings["Embeddings<br/>sentence-transformers · optional"]:::aiNode
+    retrieval["Evidence checks<br/>freshness · metadata · relevance"]:::reviewNode
+    model["Hugging Face<br/>Inference Providers · optional"]:::aiNode
+    templates["Draft templates<br/>Jinja2"]:::aiNode
+
+    documents --> ocr --> analysis
+    analysis -->|when configured| model
+    tools --> workflow
+    workflow -->|when configured| model
+    assistant --> retrieval
+    review --> embeddings --> retrieval
+    retrieval -->|only with valid reviewed evidence| model
+    tools --> templates
+  end
+
+  subgraph data["04 · Persistent data"]
+    direction TB
+    database[("SQLite · development<br/>PostgreSQL · production")]:::dataNode
+    uploads[("Local document storage<br/>per-user uploads")]:::dataNode
+    vectors[("Qdrant<br/>persistent legal index")]:::dataNode
+  end
+
+  auth --> database
+  documents --> database
+  documents --> uploads
+  assistant --> database
+  tools --> database
+  embeddings --> vectors
+  retrieval <--> vectors
+
+  classDef surface fill:#F7F5EF,stroke:#9AA795,color:#203E2D,stroke-width:1.5px
+  classDef edgeNode fill:#E8E3D2,stroke:#9A7F3F,color:#493D20,stroke-width:1.5px
+  classDef service fill:#E8EFE6,stroke:#58745D,color:#203E2D,stroke-width:1.5px
+  classDef aiNode fill:#F2EEE2,stroke:#B19B5D,color:#493D20,stroke-width:1.5px
+  classDef reviewNode fill:#E5EEE7,stroke:#315441,color:#203E2D,stroke-width:2px
+  classDef dataNode fill:#F4F0E5,stroke:#9A7F3F,color:#493D20,stroke-width:1.5px
+  style edge fill:#FBFAF6,stroke:#D9DED4,stroke-width:1px
+  style app fill:#FBFAF6,stroke:#D9DED4,stroke-width:1px
+  style ai fill:#FBFAF6,stroke:#D9DED4,stroke-width:1px
+  style data fill:#FBFAF6,stroke:#D9DED4,stroke-width:1px
+  linkStyle default stroke:#849181,stroke-width:1.5px
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                         Browser (User)                            │
-└──────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────────────┐
-│                     Caddy Reverse Proxy :81                       │
-│   Routes /api/* → FastAPI :8000 (fixed upstream; client query cannot choose a port)               │
-│   Routes everything else            → Next.js :3000               │
-└──────────────────────────────────────────────────────────────────┘
-                              │
-                ┌─────────────┴─────────────┐
-                ▼                            ▼
-┌──────────────────────────┐   ┌──────────────────────────────────┐
-│  Next.js Frontend :3000  │   │     FastAPI Backend :8000         │
-│  (TypeScript + Tailwind) │   │     (Python)                      │
-│                          │   │                                   │
-│  - Login / Signup        │   │  /api/auth       — JWT + bcrypt    │
-│  - Documents tab         │   │  /api/documents  — upload + OCR   │
-│  - AI Assistant chat     │   │  /api/chat       — RAG Q&A        │
-│  - Workflow generator    │   │  /api/tools      — workflow+draft │
-│  - Draft generator       │   │                                   │
-└──────────────────────────┘   │  Services:                        │
-                                │   - OCR (PaddleOCR)              │
-                                │   - LLM (HuggingFace Inference, optional token) │
-│   - Real sentence-transformer embeddings (optional)          │
-│   - Persistent Qdrant local/server vector store              │
-                                │   - Drafts (Jinja2 templates)    │
-                                │                                   │
-                                │  Storage:                         │
-                                │   - SQLite (dev) / Postgres       │
-                                │   - Local FS (uploads)            │
-                                └──────────────────────────────────┘
-```
+
+**Request flow:** Caddy serves the Next.js site and sends `/api/*` requests to FastAPI. In local development, Next.js can also rewrite API requests directly to FastAPI. Uploaded documents are saved per user, then OCR and model analysis run when their optional services are configured. Legal chat answers are returned only when reviewed, current, relevant source text is available; otherwise the API reports why answers are unavailable.
 
 ### Tech Stack
 
