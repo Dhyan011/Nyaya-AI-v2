@@ -291,10 +291,10 @@ For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT
 
 #### Frontend (Next.js on Render or Vercel)
 1. Push repo to GitHub
-2. New Static Site on Render → connect repo
-3. Build command: `bun install && bun run build`
-4. Start command: `bun run start`
-5. Set `NEXT_PUBLIC_API_URL` to backend Render URL
+2. Create a Next.js web service and connect the repository
+3. Set `API_PROXY_TARGET` to the deployed FastAPI service origin (for example, `https://nyaya-api.onrender.com`, without `/api`)
+4. Build with `npm run build` (or `bun run build`) and start with `npm run start` (or `bun run start`)
+5. Redeploy after setting the environment variable. The frontend forwards `/api/*` requests to FastAPI; without a backend URL, API requests return a clear configuration error instead of an unhelpful 404.
 
 ### Alternative: Railway / Fly.io / HuggingFace Spaces
 

@@ -101,7 +101,7 @@ npm install   # or: bun install
 npm run dev   # or: bun run dev
 ```
 
-Browser requests use relative `/api/...` paths. Next.js proxies those paths to the local FastAPI server during development. For a different backend, start Next.js with `API_PROXY_TARGET=http://127.0.0.1:8000` (set with `$env:API_PROXY_TARGET` in PowerShell). For a deployed frontend, configure the platform reverse proxy to route `/api/*` to FastAPI, or set `NEXT_PUBLIC_BACKEND_URL` to a browser-reachable HTTPS backend origin.
+Browser requests use relative `/api/...` paths. Next.js proxies those paths to the local FastAPI server during development. For a different backend, set `API_PROXY_TARGET` to its origin (for example, `http://127.0.0.1:8000`). For a deployed frontend, set `API_PROXY_TARGET` to the public FastAPI service origin in the hosting platform and redeploy; do not append `/api`.
 
 ### Expected output
 
