@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_debug: bool = True
     backend_port: int = 8000
+    demo_login_enabled: bool = False
+    demo_email: str = "demo@nyayaai.example.com"
+    demo_password: str = "NyayaDemo2026!"
 
     # Database — SQLite for local development; PostgreSQL via psycopg in production.
     database_url: str = "sqlite:///./data/db/nyayaai.db"
@@ -93,6 +96,8 @@ class Settings(BaseSettings):
                 raise ValueError("APP_DEBUG must be false outside development")
             if urlsplit(self.hf_api_base_url).scheme != "https":
                 raise ValueError("HF_API_BASE_URL must use HTTPS outside development")
+            if self.demo_login_enabled:
+                raise ValueError("DEMO_LOGIN_ENABLED is allowed only in development or test")
         if self.max_upload_mb < 1:
             raise ValueError("MAX_UPLOAD_MB must be at least 1")
         return self

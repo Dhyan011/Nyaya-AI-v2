@@ -14,12 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NyayaAI — AI-Powered Legal Intelligence & Workflow Platform",
-  description: "AI-powered legal intelligence for India. Upload legal documents, ask questions, generate workflows, and draft RTI / consumer complaints / legal notices.",
+  title: "NyayaAI — Clarity for the legal road ahead",
+  description: "A thoughtful workspace to understand legal documents, prepare questions, and organize next steps before speaking with an advocate.",
   keywords: ["NyayaAI", "legal AI", "India law", "RTI", "consumer complaint", "legal workflow"],
   authors: [{ name: "NyayaAI Team" }],
   icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
+    icon: "/logo.svg",
   },
 };
 

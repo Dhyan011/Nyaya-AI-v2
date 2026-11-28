@@ -69,6 +69,13 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface DemoStatus {
+  enabled: boolean;
+  email?: string;
+  password?: string;
+  notice?: string;
+}
+
 export interface DocumentItem {
   id: string;
   filename: string;
@@ -159,6 +166,7 @@ export interface Draft {
 // ===== API =====
 export const api = {
   // Auth
+  demoStatus: () => request<DemoStatus>("/api/auth/demo-status"),
   signup: (email: string, password: string, name?: string) =>
     request<AuthResponse>("/api/auth/signup", {
       method: "POST",

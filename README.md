@@ -168,8 +168,7 @@ Frontend will be at `http://localhost:3000`.
 
 ### 3. Try the demo
 
-Open `http://localhost:3000` and sign up with any email + password (min 6 chars).
-No demo account is seeded by the backend; create a new account instead.
+Open `http://localhost:3000` and create an account, or use the development demo sign-in. To enable the shared demo, copy `backend/.env.example` to `backend/.env`, keep `DEMO_LOGIN_ENABLED=true` and `APP_ENV=development`, then restart the backend. Sign in with `demo@nyayaai.example.com` / `NyayaDemo2026!`. Everyone shares the same workspace; never store personal or real case information there. Production startup rejects demo-login mode.
 
 ---
 

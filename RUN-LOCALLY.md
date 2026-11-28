@@ -105,15 +105,15 @@ Browser requests use relative `/api/...` paths. Next.js proxies those paths to t
 
 ### Expected output
 
-Open http://localhost:3000 → you'll see the NyayaAI login page.
+Open http://localhost:3000 → you'll see the NyayaAI landing page. Choose **Sign in** or **Get started** to open authentication.
 
 ---
 
 ## 3. Try it
 
-1. Click **"Create Account"** tab
-2. Enter any email (e.g. `you@example.com`) + password (min 6 chars)
-3. No demo account is seeded; create a new account instead.
+1. For shared development access, copy `backend/.env.example` to `backend/.env`, keep `DEMO_LOGIN_ENABLED=true` and `APP_ENV=development`, then restart the backend.
+2. Choose **Explore the demo** or use `demo@nyayaai.example.com` / `NyayaDemo2026!` on the sign-in screen. You can also create a personal account.
+3. Demo users share one workspace. Keep real names, documents, and case details out of it. Demo login is disabled outside development/test.
 
 You'll see 4 tabs:
 - **Documents** — upload supported files; OCR/model analysis depends on configured runtime services and reports unavailable failures

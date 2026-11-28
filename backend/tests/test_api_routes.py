@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.deps import get_current_user
+from app.core.config import settings
 from app.db.models import Base, Chat, Document, DraftDocument
 from app.db.session import get_db
 from app.main import app
@@ -89,6 +90,45 @@ async def test_auth_signup_login_me_and_auth_failures(api):
     assert bad_login.status_code == 401
     assert (await client.get("/api/auth/me")).status_code == 401
     assert (await client.get("/api/auth/me", headers={"Authorization": "Bearer invalid"})).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_development_demo_login_is_seeded_and_shared_notice_is_explicit(api, monkeypatch):
+    client, _ = api
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "demo_login_enabled", True)
+    monkeypatch.setattr(settings, "demo_email", "demo@nyayaai.example.com")
+    monkeypatch.setattr(settings, "demo_password", "NyayaDemo2026!")
+
+    status = await client.get("/api/auth/demo-status")
+    assert status.json() == {
+        "enabled": True,
+        "email": "demo@nyayaai.example.com",
+        "password": "NyayaDemo2026!",
+        "notice": "Shared demo workspace. Do not enter personal or case information.",
+    }
+
+    first = await client.post("/api/auth/login", json={
+        "email": "DEMO@NyayaAI.example.com", "password": "NyayaDemo2026!",
+    })
+    second = await client.post("/api/auth/login", json={
+        "email": "demo@nyayaai.example.com", "password": "NyayaDemo2026!",
+    })
+    assert first.status_code == second.status_code == 200
+    assert first.json()["user"]["id"] == second.json()["user"]["id"]
+
+    reserved_signup = await _signup(client, "demo@nyayaai.example.com")
+    assert reserved_signup.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_demo_status_hides_credentials_when_disabled(api):
+    client, _ = api
+    assert (await client.get("/api/auth/demo-status")).json() == {"enabled": False}
+    login = await client.post("/api/auth/login", json={
+        "email": "demo@nyayaai.example.com", "password": "NyayaDemo2026!",
+    })
+    assert login.status_code == 401
 
 
 @pytest.mark.asyncio
