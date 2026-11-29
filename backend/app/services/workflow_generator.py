@@ -294,6 +294,16 @@ async def generate_workflow(
             if raw.endswith("```"):
                 raw = raw[:-3]
         data = __import__("json").loads(raw.strip())
+        # A model's "other" classification must not erase a user's explicit
+        # category or return a generic answer when a matching curated plan exists.
+        generic_summary = "generic" in str(data.get("summary", "")).casefold()
+        if effective_hint != "other" and (
+            data.get("case_type") == "other" or generic_summary
+        ):
+            fallback = dict(pick_fallback(effective_hint))
+            fallback["analysis_status"] = "template_fallback"
+            fallback["deadline_notice"] = "Template timeframes are illustrative planning estimates, not legal deadlines. Verify requirements with an advocate or authoritative source."
+            return WorkflowOut.model_validate(fallback).model_dump()
         # Ensure required keys exist
         data["analysis_status"] = "available"
         data["deadline_notice"] = "Generated timeframes are planning estimates, not legally binding deadlines."

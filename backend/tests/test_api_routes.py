@@ -254,6 +254,18 @@ async def test_workflow_validation_fallback_and_document_ownership(api, monkeypa
     assert "payslips" in " ".join(employment.json()["checklist"]).lower()
     assert employment.json()["summary"] != accident.json()["summary"]
 
+    async def generic_model(*args, **kwargs):
+        return '{"case_type":"other","summary":"Generic legal preparation workflow.","steps":[],"checklist":[],"prep_score":30}'
+    monkeypatch.setattr(workflow_generator.llm_service, "chat", generic_model)
+    family = await client.post("/api/tools/workflow", headers=owner_headers, json={
+        "description": "What should I do in case of cheating?",
+        "case_type_hint": "family_matter",
+    })
+    assert family.status_code == 200
+    assert family.json()["case_type"] == "family_matter"
+    assert family.json()["analysis_status"] == "template_fallback"
+    assert "family" in family.json()["summary"].lower()
+
     # Seed an owned document through the test DB to exercise workflow context access.
     Session = api[1]
     with Session() as session:
