@@ -170,8 +170,8 @@ async def answer_question(question: str, history: list[dict[str, str]] | None = 
             context=build_context_block(hits), max_new_tokens=600,
             system_prompt=SYSTEM_PROMPT,
         )
-    except LLMUnavailable:
-        return {"answer": "[ANSWER UNAVAILABLE] The configured language model is temporarily unavailable. No legal answer is being presented.", "sources": [], "analysis_status": "unavailable_model"}
+    except LLMUnavailable as exc:
+        return {"answer": f"The assistant could not complete a source-backed answer. {exc}", "sources": [], "analysis_status": "unavailable_model"}
     if not isinstance(answer, str) or not answer.strip():
         return {"answer": "[ANSWER UNAVAILABLE] The language model returned no supported answer.", "sources": [], "analysis_status": "unavailable_model"}
     cited_indices = _validated_citation_indices(answer, len(hits))
@@ -188,9 +188,9 @@ async def _general_information_answer(messages: list[dict[str, str]]) -> dict[st
             max_new_tokens=600,
             system_prompt=GENERAL_INFORMATION_PROMPT,
         )
-    except LLMUnavailable:
+    except LLMUnavailable as exc:
         return {
-            "answer": "The assistant is temporarily unavailable. Please try again shortly or consult a qualified advocate for urgent matters.",
+            "answer": f"{exc} For urgent legal matters, consult a qualified advocate.",
             "sources": [],
             "analysis_status": "unavailable_model",
         }

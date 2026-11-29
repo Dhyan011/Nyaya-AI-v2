@@ -87,12 +87,13 @@ class LLMService:
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
                 response = await client.post(self.api_url, headers=self._headers(), json=payload)
-                # A 429 is a quota/rate-limit signal; immediately retrying the
-                # same request can consume more of a free provider's allowance.
-                if response.status_code == 503:
+                # Retry transient provider faults once; never retry rate limits,
+                # because failed requests can still count toward free-tier quotas.
+                if response.status_code in {502, 503, 504}:
                     await asyncio.sleep(2)
                     response = await client.post(self.api_url, headers=self._headers(), json=payload)
-                response.raise_for_status()
+                if response.status_code >= 400:
+                    raise LLMUnavailable(self._friendly_http_error(response.status_code))
                 data = response.json()
             choices = data.get("choices", []) if isinstance(data, dict) else []
             message = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
@@ -103,13 +104,27 @@ class LLMService:
                     if isinstance(part, dict) and part.get("type") == "text"
                 )
             if not isinstance(text, str) or not text.strip():
-                raise LLMUnavailable("LLM returned an empty response")
+                raise LLMUnavailable("OpenRouter returned an empty reply. Please try again.")
             return text.strip()
         except LLMUnavailable:
             raise
         except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError) as exc:
-            logger.warning("LLM request unavailable ({})", type(exc).__name__)
-            raise LLMUnavailable("LLM service is temporarily unavailable") from exc
+            logger.warning("LLM request unavailable ({}; model={})", type(exc).__name__, self.model)
+            raise LLMUnavailable("Could not reach OpenRouter right now. Please try again shortly.") from exc
+
+    @staticmethod
+    def _friendly_http_error(status_code: int) -> str:
+        if status_code in {401, 403}:
+            return "OpenRouter rejected the API key. Check the LLM_API_KEY value in Render and redeploy the backend."
+        if status_code == 402:
+            return "OpenRouter requires credits or the API key has reached its spending limit. Check your OpenRouter account limits."
+        if status_code == 429:
+            return "OpenRouter is rate-limiting requests. Wait a little and try again, or select a model with available capacity."
+        if status_code == 404:
+            return "OpenRouter could not find the configured model or API endpoint. Check LLM_MODEL and LLM_BASE_URL."
+        if status_code in {502, 503, 504}:
+            return "OpenRouter's model providers are temporarily unavailable. Please try again shortly."
+        return f"OpenRouter returned an error (HTTP {status_code}). Please try again shortly."
 
 
 llm_service = LLMService()

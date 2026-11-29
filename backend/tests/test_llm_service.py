@@ -19,9 +19,15 @@ class FakeResponse:
         }
 
 
+class FailedResponse:
+    def __init__(self, status_code):
+        self.status_code = status_code
+
+
 class FakeClient:
     def __init__(self, response, **_kwargs):
-        self.response = response
+        self.responses = response if isinstance(response, list) else [response]
+        self.calls = 0
         self.request = None
 
     async def __aenter__(self):
@@ -32,7 +38,9 @@ class FakeClient:
 
     async def post(self, url, *, headers, json):
         self.request = {"url": url, "headers": headers, "json": json}
-        return self.response
+        response = self.responses[min(self.calls, len(self.responses) - 1)]
+        self.calls += 1
+        return response
 
 
 @pytest.mark.asyncio
@@ -87,6 +95,40 @@ async def test_chat_uses_openrouter_free_model_router(monkeypatch):
     assert client.request["url"] == "https://openrouter.ai/api/v1/chat/completions"
     assert client.request["headers"]["Authorization"] == "Bearer openrouter-test-key"
     assert client.request["json"]["model"] == "openrouter/free"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("status_code", "message"), [
+    (401, "rejected the API key"),
+    (402, "requires credits"),
+    (429, "rate-limiting"),
+    (404, "could not find the configured model"),
+])
+async def test_chat_returns_actionable_openrouter_errors(monkeypatch, status_code, message):
+    monkeypatch.setattr(settings, "llm_api_key", "openrouter-test-key")
+    monkeypatch.setattr(settings, "llm_model", "openrouter/free")
+    monkeypatch.setattr(settings, "llm_base_url", "https://openrouter.ai/api/v1")
+    client = FakeClient(FailedResponse(status_code))
+    monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", lambda **kwargs: client)
+
+    with pytest.raises(LLMUnavailable, match=message):
+        await LLMService().chat([{"role": "user", "content": "Hello"}])
+
+
+@pytest.mark.asyncio
+async def test_chat_retries_a_transient_openrouter_provider_error(monkeypatch):
+    monkeypatch.setattr(settings, "llm_api_key", "openrouter-test-key")
+    monkeypatch.setattr(settings, "llm_model", "openrouter/free")
+    monkeypatch.setattr(settings, "llm_base_url", "https://openrouter.ai/api/v1")
+    client = FakeClient([FailedResponse(503), FakeResponse()])
+    monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", lambda **kwargs: client)
+
+    async def no_wait(_seconds):
+        return None
+
+    monkeypatch.setattr("app.services.llm_service.asyncio.sleep", no_wait)
+    assert await LLMService().chat([{"role": "user", "content": "Hello"}]) == "Model reply"
+    assert client.calls == 2
 
 
 def test_production_config_rejects_debug_and_insecure_model_gateway():

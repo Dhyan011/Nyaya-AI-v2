@@ -254,7 +254,7 @@ async def test_model_unavailable_abstains_and_returns_no_citations(monkeypatch):
     result = await rag_service.answer_question("question")
     assert result["analysis_status"] == "unavailable_model"
     assert result["sources"] == []
-    assert "UNAVAILABLE" in result["answer"]
+    assert "offline" in result["answer"]
 
 
 async def _answer_with_fake_model(monkeypatch, model_answer):
