@@ -137,7 +137,7 @@ class WorkflowStep(BaseModel):
 class WorkflowOut(BaseModel):
     analysis_status: str = "available"
     deadline_notice: str = "Generated timeframes are planning estimates, not legally binding deadlines."
-    case_type: Literal["property_dispute", "consumer_grievance", "employment_issue", "family_matter", "criminal", "tax_dispute", "rti_application", "civil_suit", "other"]
+    case_type: Literal["property_dispute", "consumer_grievance", "employment_issue", "family_matter", "criminal", "tax_dispute", "rti_application", "civil_suit", "road_accident", "other"]
     summary: str = Field(min_length=1, max_length=4000)
     steps: List[WorkflowStep]
     checklist: List[str]

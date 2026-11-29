@@ -236,6 +236,24 @@ async def test_workflow_validation_fallback_and_document_ownership(api, monkeypa
     assert fallback.json()["case_type"] == "property_dispute"
     assert "not legal deadlines" in fallback.json()["deadline_notice"]
 
+    accident = await client.post("/api/tools/workflow", headers=owner_headers, json={
+        "description": "What should I do after a road accident?",
+    })
+    assert accident.status_code == 200
+    assert accident.json()["case_type"] == "road_accident"
+    assert "medical" in accident.json()["summary"].lower()
+    assert any("insurer" in item.lower() for item in accident.json()["checklist"])
+    assert all(step["deadline_days"] is None for step in accident.json()["steps"])
+
+    employment = await client.post("/api/tools/workflow", headers=owner_headers, json={
+        "description": "My employer has not paid my salary and sent a termination notice.",
+        "case_type_hint": "other",
+    })
+    assert employment.status_code == 200
+    assert employment.json()["case_type"] == "employment_issue"
+    assert "payslips" in " ".join(employment.json()["checklist"]).lower()
+    assert employment.json()["summary"] != accident.json()["summary"]
+
     # Seed an owned document through the test DB to exercise workflow context access.
     Session = api[1]
     with Session() as session:
