@@ -84,33 +84,74 @@ class LLMService:
             "temperature": max(0.0, min(float(temperature), 1.0)),
             "stream": False,
         }
+        if self.api_url.startswith("https://openrouter.ai/api/") and "gemma-4-31b-it:free" in self.model:
+            # This model supports configurable reasoning; keep it concise so the
+            # output budget is spent on the user-facing answer.
+            payload["reasoning_effort"] = "low"
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
-                response = await client.post(self.api_url, headers=self._headers(), json=payload)
-                # Retry transient provider faults once; never retry rate limits,
-                # because failed requests can still count toward free-tier quotas.
-                if response.status_code in {502, 503, 504}:
-                    await asyncio.sleep(2)
-                    response = await client.post(self.api_url, headers=self._headers(), json=payload)
-                if response.status_code >= 400:
-                    raise LLMUnavailable(self._friendly_http_error(response.status_code))
-                data = response.json()
+                data = await self._post_completion(client, payload)
             choices = data.get("choices", []) if isinstance(data, dict) else []
-            message = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
-            text = message.get("content", "") if isinstance(message, dict) else ""
-            if isinstance(text, list):
-                text = "".join(
-                    part.get("text", "") for part in text
-                    if isinstance(part, dict) and part.get("type") == "text"
-                )
+            choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+            message = choice.get("message", {}) if isinstance(choice, dict) else {}
+            text = self._message_text(message)
+            finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+            if not text and finish_reason == "length" and payload["max_tokens"] < 1200:
+                # Thinking models can use the initial output budget before they
+                # emit the final answer. Retry once with the full supported cap.
+                retry_payload = {**payload, "max_tokens": 1200}
+                data = await self._post_completion(client, retry_payload)
+                choices = data.get("choices", []) if isinstance(data, dict) else []
+                choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+                message = choice.get("message", {}) if isinstance(choice, dict) else {}
+                text = self._message_text(message)
+                finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             if not isinstance(text, str) or not text.strip():
-                raise LLMUnavailable("OpenRouter returned an empty reply. Please try again.")
+                response_model = data.get("model", self.model) if isinstance(data, dict) else self.model
+                logger.warning(
+                    "LLM returned no displayable text (model={}, finish_reason={})",
+                    response_model,
+                    finish_reason or "unknown",
+                )
+                raise LLMUnavailable(
+                    f"OpenRouter returned no text from {response_model} (finish reason: {finish_reason or 'unknown'}). Please try again."
+                )
             return text.strip()
         except LLMUnavailable:
             raise
         except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError) as exc:
             logger.warning("LLM request unavailable ({}; model={})", type(exc).__name__, self.model)
             raise LLMUnavailable("Could not reach OpenRouter right now. Please try again shortly.") from exc
+
+    async def _post_completion(self, client, payload: Dict) -> Dict:
+        response = await client.post(self.api_url, headers=self._headers(), json=payload)
+        # Retry transient provider faults once; never retry rate limits,
+        # because failed requests can still count toward free-tier quotas.
+        if response.status_code in {502, 503, 504}:
+            await asyncio.sleep(2)
+            response = await client.post(self.api_url, headers=self._headers(), json=payload)
+        if response.status_code >= 400:
+            raise LLMUnavailable(self._friendly_http_error(response.status_code))
+        return response.json()
+
+    @staticmethod
+    def _message_text(message) -> str:
+        if not isinstance(message, dict):
+            return ""
+        content = message.get("content")
+        if isinstance(content, str):
+            text = content.strip()
+        elif isinstance(content, list):
+            text = "".join(
+                part.get("text", "") for part in content
+                if isinstance(part, dict) and part.get("type") in {"text", "output_text"}
+            ).strip()
+        else:
+            text = ""
+        if text:
+            return text
+        refusal = message.get("refusal")
+        return refusal.strip() if isinstance(refusal, str) else ""
 
     @staticmethod
     def _friendly_http_error(status_code: int) -> str:

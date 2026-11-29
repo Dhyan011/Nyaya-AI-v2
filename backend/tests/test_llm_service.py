@@ -8,15 +8,18 @@ from pydantic import ValidationError
 class FakeResponse:
     status_code = 200
 
+    def __init__(self, data=None):
+        self.data = data or {
+            "choices": [
+                {"message": {"content": [{"type": "text", "text": "Model reply"}]}, "finish_reason": "stop"}
+            ]
+        }
+
     def raise_for_status(self):
         return None
 
     def json(self):
-        return {
-            "choices": [
-                {"message": {"content": [{"type": "text", "text": "Model reply"}]}}
-            ]
-        }
+        return self.data
 
 
 class FailedResponse:
@@ -129,6 +132,41 @@ async def test_chat_retries_a_transient_openrouter_provider_error(monkeypatch):
     monkeypatch.setattr("app.services.llm_service.asyncio.sleep", no_wait)
     assert await LLMService().chat([{"role": "user", "content": "Hello"}]) == "Model reply"
     assert client.calls == 2
+
+
+@pytest.mark.asyncio
+async def test_gemma_free_model_uses_low_reasoning_and_retries_cut_off_empty_reply(monkeypatch):
+    monkeypatch.setattr(settings, "llm_api_key", "openrouter-test-key")
+    monkeypatch.setattr(settings, "llm_model", "google/gemma-4-31b-it:free")
+    monkeypatch.setattr(settings, "llm_base_url", "https://openrouter.ai/api/v1")
+    client = FakeClient([
+        FakeResponse({"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}),
+        FakeResponse({"choices": [{"message": {"content": [{"type": "output_text", "text": "A useful answer."}]}, "finish_reason": "stop"}]}),
+    ])
+    monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", lambda **kwargs: client)
+
+    async def no_wait(_seconds):
+        return None
+
+    monkeypatch.setattr("app.services.llm_service.asyncio.sleep", no_wait)
+    result = await LLMService().chat([{"role": "user", "content": "How do I file RTI?"}], max_new_tokens=600)
+
+    assert result == "A useful answer."
+    assert client.calls == 2
+    assert client.request["json"]["reasoning_effort"] == "low"
+    assert client.request["json"]["max_tokens"] == 1200
+
+
+@pytest.mark.asyncio
+async def test_chat_explains_empty_openrouter_response(monkeypatch):
+    monkeypatch.setattr(settings, "llm_api_key", "openrouter-test-key")
+    monkeypatch.setattr(settings, "llm_model", "google/gemma-4-31b-it:free")
+    monkeypatch.setattr(settings, "llm_base_url", "https://openrouter.ai/api/v1")
+    client = FakeClient(FakeResponse({"model": "served-model", "choices": [{"message": {"content": ""}, "finish_reason": "stop"}]}))
+    monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", lambda **kwargs: client)
+
+    with pytest.raises(LLMUnavailable, match="served-model.*finish reason: stop"):
+        await LLMService().chat([{"role": "user", "content": "Hello"}])
 
 
 def test_production_config_rejects_debug_and_insecure_model_gateway():

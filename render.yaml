@@ -33,7 +33,7 @@ services:
       - key: LLM_BASE_URL
         value: https://openrouter.ai/api/v1
       - key: LLM_MODEL
-        value: openrouter/free
+        value: google/gemma-4-31b-it:free
       - key: OCR_LANG
         value: en
       - key: OCR_USE_GPU

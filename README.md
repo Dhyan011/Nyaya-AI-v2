@@ -249,10 +249,10 @@ Full interactive docs available at `http://localhost:8000/docs` once backend is 
 Backend reads from `backend/.env`. Key settings:
 
 ```bash
-# Recommended for development: OpenRouter's free-model router
+# Recommended for development: OpenRouter's free Gemma chat model
 LLM_API_KEY=your_openrouter_api_key
 LLM_BASE_URL=https://openrouter.ai/api/v1
-LLM_MODEL=openrouter/free
+LLM_MODEL=google/gemma-4-31b-it:free
 
 # Or retain legacy Hugging Face configuration (used when LLM_* is blank)
 HF_TOKEN=hf_your_token_here
@@ -277,7 +277,7 @@ JWT_SECRET=generate-a-unique-random-secret-at-least-32-characters
 OCR_LANG=en  # English is included in the Render Docker image
 ```
 
-For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `openrouter/free` model router for development, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render Blueprint installs Tesseract from `backend/Dockerfile`; English is included. Install additional Tesseract language packs in that Dockerfile before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. To enable citation-backed legal answers, a qualified reviewer must pin the exact official PDF hash, review date and currentness, then configure persistent Qdrant and embeddings and run the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Until then, chat falls back to general information, clearly labeled without official citations. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `google/gemma-4-31b-it:free` model, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render Blueprint installs Tesseract from `backend/Dockerfile`; English is included. Install additional Tesseract language packs in that Dockerfile before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. To enable citation-backed legal answers, a qualified reviewer must pin the exact official PDF hash, review date and currentness, then configure persistent Qdrant and embeddings and run the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Until then, chat falls back to general information, clearly labeled without official citations. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
 
 ---
 
