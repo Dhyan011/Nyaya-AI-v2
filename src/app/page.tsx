@@ -31,103 +31,279 @@ export default function Home() {
   const [demoStatus, setDemoStatus] = useState<DemoStatus>({ enabled: false });
 
   useEffect(() => { api.demoStatus().then(setDemoStatus).catch(() => setDemoStatus({ enabled: false })); }, []);
-
   useEffect(() => {
     const token = localStorage.getItem("nyayaai_token");
     if (token) api.me().then(setUser).catch(() => { api.logout(); setUser(null); });
   }, []);
 
   const handleAuth = useCallback(async (event: React.FormEvent) => {
-    event.preventDefault(); setAuthLoading(true); setAuthError(null);
+    event.preventDefault();
+    setAuthLoading(true);
+    setAuthError(null);
     try {
-      const result = authMode === "login" ? await api.login(email, password) : await api.signup(email, password, name || undefined);
-      localStorage.setItem("nyayaai_token", result.access_token); setUser(result.user);
-    } catch (error) { setAuthError(error instanceof Error ? error.message : "Authentication failed"); }
-    finally { setAuthLoading(false); }
+      const result = authMode === "login"
+        ? await api.login(email, password)
+        : await api.signup(email, password, name || undefined);
+      localStorage.setItem("nyayaai_token", result.access_token);
+      setUser(result.user);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Authentication failed");
+    } finally {
+      setAuthLoading(false);
+    }
   }, [authMode, email, password, name]);
 
   const handleDemoLogin = useCallback(async () => {
     if (!demoStatus.enabled || !demoStatus.email || !demoStatus.password) return;
-    setAuthOpen(true); setAuthMode("login"); setAuthLoading(true); setAuthError(null);
+    setAuthOpen(true);
+    setAuthMode("login");
+    setAuthLoading(true);
+    setAuthError(null);
     try {
       const result = await api.login(demoStatus.email, demoStatus.password);
-      localStorage.setItem("nyayaai_token", result.access_token); setUser(result.user);
-    } catch (error) { setAuthError(error instanceof Error ? error.message : "Demo sign-in failed"); }
-    finally { setAuthLoading(false); }
+      localStorage.setItem("nyayaai_token", result.access_token);
+      setUser(result.user);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Demo sign-in failed");
+    } finally {
+      setAuthLoading(false);
+    }
   }, [demoStatus]);
 
-  if (!user) return authOpen
-    ? <AuthScreen mode={authMode} setMode={setAuthMode} email={email} setEmail={setEmail} password={password} setPassword={setPassword} name={name} setName={setName} error={authError} loading={authLoading} onSubmit={handleAuth} demoStatus={demoStatus} onDemoLogin={handleDemoLogin} onBack={() => { setAuthOpen(false); setAuthError(null); }} />
-    : <LandingPage demoStatus={demoStatus} onSignIn={() => { setAuthMode("login"); setAuthOpen(true); }} onSignUp={() => { setAuthMode("signup"); setAuthOpen(true); }} onDemoLogin={handleDemoLogin} demoError={authError} demoLoading={authLoading} />;
+  if (!user) {
+    if (authOpen) {
+      return <AuthScreen
+        mode={authMode} setMode={setAuthMode} email={email} setEmail={setEmail}
+        password={password} setPassword={setPassword} name={name} setName={setName}
+        error={authError} loading={authLoading} onSubmit={handleAuth}
+        demoStatus={demoStatus} onDemoLogin={handleDemoLogin}
+        onBack={() => { setAuthOpen(false); setAuthError(null); }}
+      />;
+    }
+    return <LandingPage
+      demoStatus={demoStatus}
+      onSignIn={() => { setAuthMode("login"); setAuthOpen(true); }}
+      onSignUp={() => { setAuthMode("signup"); setAuthOpen(true); }}
+      onDemoLogin={handleDemoLogin} demoError={authError} demoLoading={authLoading}
+    />;
+  }
+
+  const activeTab = tabs.find(item => item.key === tab) || tabs[0];
+  const ActiveIcon = activeTab.icon;
 
   return (
-    <div className="min-h-screen bg-[#f7f5ef] text-[#17231d]">
-      <header className="sticky top-0 z-30 border-b border-[#dfe2d8] bg-[#f7f5ef]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1480px] items-center justify-between px-5 py-4 lg:px-10">
-          <div className="flex items-center gap-3">
-            <button className="rounded-lg p-2 hover:bg-[#e9ece3] lg:hidden" aria-label="Open navigation" onClick={() => setMobileNav(!mobileNav)}><Menu size={20} /></button>
-            <img src="/logo.svg" alt="NyayaAI" className="h-9 w-9 rounded-xl" />
-            <div><div className="font-serif text-xl font-semibold tracking-[-0.03em]">NyayaAI</div><div className="hidden text-[10px] uppercase tracking-[0.2em] text-[#728074] sm:block">Legal intelligence, made clear</div></div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block"><div className="text-sm font-medium">{user.name || user.email}</div><div className="text-[11px] text-[#788579]">Personal workspace</div></div>
-            <button onClick={() => { api.logout(); setUser(null); }} className="flex items-center gap-2 rounded-full border border-[#d7dbd0] bg-white px-3 py-2 text-xs font-semibold transition hover:border-[#9da99b]"><LogOut size={14} /> <span className="hidden sm:inline">Sign out</span></button>
-          </div>
+    <div className="workspace-shell">
+      <header className="workspace-topbar">
+        <div className="workspace-brand-group">
+          <button className="mobile-menu-button" aria-label="Open workspace navigation" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}>
+            {mobileNav ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <a className="workspace-brand" href="#workspace-home" aria-label="NyayaAI workspace">
+            <img src="/logo.svg" alt="" />
+            <span>NyayaAI<small>Workspace</small></span>
+          </a>
+          <span className="topbar-divider" />
+          <span className="topbar-context">Personal workspace</span>
+        </div>
+        <div className="workspace-account">
+          <span className="account-initial">{(user.name || user.email).slice(0, 1).toUpperCase()}</span>
+          <span className="account-name">{user.name || user.email}</span>
+          <button onClick={() => { api.logout(); setUser(null); }} className="signout-button"><LogOut size={15} /><span>Sign out</span></button>
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1480px]">
-        <aside className={`${mobileNav ? "fixed inset-0 z-20 block bg-[#f7f5ef] p-5 pt-24" : "hidden"} w-72 shrink-0 border-r border-[#dfe2d8] lg:sticky lg:top-[74px] lg:block lg:h-[calc(100vh-74px)] lg:p-6`}>
-          <div className="mb-8 flex items-center justify-between lg:hidden"><span className="text-xs font-bold uppercase tracking-[0.2em] text-[#728074]">Workspace</span><button onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={19} /></button></div>
-          <div className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#829085]">Workspace</div>
-          <nav className="space-y-1" aria-label="Main navigation">
-            {tabs.map(({ key, label, icon: Icon, eyebrow }) => <button key={key} onClick={() => { setTab(key); setMobileNav(false); }} className={`nav-item ${tab === key ? "nav-item-active" : ""}`}><Icon size={18} strokeWidth={tab === key ? 2.2 : 1.8} /><span className="flex-1 text-left"><b>{label}</b><small>{eyebrow}</small></span>{tab === key && <ChevronRight size={15} />}</button>)}
+      <div className="workspace-layout">
+        <aside className={`workspace-sidebar ${mobileNav ? "workspace-sidebar-open" : ""}`}>
+          <div className="sidebar-mobile-head"><span className="sidebar-label">Workspace</span><button onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div>
+          <p className="sidebar-label sidebar-desktop-label">Workspace</p>
+          <nav className="workspace-nav" aria-label="Workspace sections">
+            {tabs.map(({ key, label, icon: Icon, eyebrow }) => (
+              <button key={key} onClick={() => { setTab(key); setMobileNav(false); }} className={`workspace-nav-item ${tab === key ? "workspace-nav-active" : ""}`} aria-current={tab === key ? "page" : undefined}>
+                <Icon size={17} strokeWidth={1.7} />
+                <span><b>{label}</b><small>{eyebrow}</small></span>
+                {tab === key && <span className="nav-active-mark" />}
+              </button>
+            ))}
           </nav>
-          <div className="mt-10 rounded-2xl border border-[#dfe2d8] bg-[#eef0e8] p-4"><div className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-[#315441] text-[#e4d9b7]"><Scale size={16} /></div><p className="text-sm font-semibold">A careful starting point</p><p className="mt-1 text-xs leading-relaxed text-[#647166]">NyayaAI prepares information for your next conversation with a qualified advocate.</p></div>
-          <div className="mt-5 flex items-start gap-2 px-2 text-[11px] leading-relaxed text-[#829085]"><Info size={13} className="mt-0.5 shrink-0" />Generated content is preliminary and should be reviewed before use.</div>
+          <div className="sidebar-note">
+            <Scale size={16} />
+            <p>Made for preparation.</p>
+            <span>Bring a clearer set of questions to your next conversation with an advocate.</span>
+          </div>
+          <p className="sidebar-disclaimer">Generated content is preliminary and should be reviewed before use.</p>
         </aside>
-        <main className="min-w-0 flex-1 px-5 py-8 lg:px-12 lg:py-10">
-          <div className="mb-9 flex flex-wrap items-end justify-between gap-4"><div><div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#9a7f3f]"><span className="h-px w-6 bg-[#9a7f3f]" />Your workspace</div><h1 className="font-serif text-4xl font-medium tracking-[-0.04em] sm:text-5xl">Good to see you<span className="text-[#9a7f3f]">.</span></h1><p className="mt-3 max-w-xl text-sm leading-relaxed text-[#718074]">Make sense of complex legal information, one considered step at a time.</p></div><div className="hidden items-center gap-2 rounded-full border border-[#dfe2d8] bg-white/70 px-3 py-2 text-xs text-[#718074] sm:flex"><span className="status-dot" /> Workspace ready</div></div>
-          {tab === "documents" && <DocumentsPanel />}
-          {tab === "chat" && <ChatPanel />}
-          {tab === "workflow" && <WorkflowPanel />}
-          {tab === "drafts" && <DraftsPanel />}
+
+        <main className="workspace-main" id="workspace-home">
+          <div className="workspace-page-heading">
+            <div>
+              <p className="workspace-breadcrumb"><span>NYAYA / WORKSPACE</span><i>/</i>{activeTab.label}</p>
+              <h1>{tab === "documents" ? "Your documents" : tab === "chat" ? "Legal assistant" : tab === "workflow" ? "Preparation plan" : "Drafts"}</h1>
+              <p className="workspace-heading-copy">{tab === "documents" ? "A clear view of what you’re reviewing and what to look at next." : activeTab.eyebrow}</p>
+            </div>
+            <div className="workspace-status"><span className="status-dot" />Private workspace</div>
+          </div>
+          <div className="workspace-section-mark"><ActiveIcon size={15} /><span>{activeTab.eyebrow}</span></div>
+          <div className="workspace-content">
+            {tab === "documents" && <DocumentsPanel />}
+            {tab === "chat" && <ChatPanel />}
+            {tab === "workflow" && <WorkflowPanel />}
+            {tab === "drafts" && <DraftsPanel />}
+          </div>
+          <footer className="workspace-footer">NyayaAI provides preliminary information and preparation tools, not legal advice.</footer>
         </main>
       </div>
-      <footer className="border-t border-[#dfe2d8] px-5 py-5 text-center text-[11px] text-[#829085]">NyayaAI is an information and preparation tool, not a substitute for professional legal advice.</footer>
     </div>
   );
 }
 
 function LandingPage({ demoStatus, onSignIn, onSignUp, onDemoLogin, demoError, demoLoading }: { demoStatus: DemoStatus; onSignIn: () => void; onSignUp: () => void; onDemoLogin: () => void; demoError: string | null; demoLoading: boolean }) {
-  return <div className="landing-page min-h-screen overflow-hidden bg-[#f7f5ef] text-[#17231d]">
-    <header className="landing-nav mx-auto flex max-w-7xl items-center justify-between px-5 py-5 lg:px-10">
-      <a href="#top" className="flex items-center gap-3" aria-label="NyayaAI home"><img src="/logo.svg" alt="" className="h-10 w-10" /><span><b className="font-serif text-xl tracking-tight">NyayaAI</b><small className="block text-[9px] uppercase tracking-[.2em] text-[#829085]">Legal clarity, considered</small></span></a>
-      <nav className="hidden items-center gap-8 text-sm text-[#647166] md:flex" aria-label="Main navigation"><a className="landing-link" href="#approach">Our approach</a><a className="landing-link" href="#capabilities">Capabilities</a><a className="landing-link" href="#principles">Principles</a></nav>
-      <div className="flex items-center gap-2"><button onClick={onSignIn} className="rounded-full px-4 py-2 text-sm font-semibold text-[#405246] transition hover:bg-[#e9ece3]">Sign in</button><button onClick={onSignUp} className="primary-button rounded-full px-4 py-2.5">Get started <ArrowUpRight size={15} /></button></div>
-    </header>
-    <main id="top">
-      <section className="landing-hero mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-12 lg:grid-cols-[1.05fr_.95fr] lg:px-10 lg:pb-28 lg:pt-20">
-        <div className="relative z-10"><p className="mb-6 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.25em] text-[#9a7f3f]"><span className="h-px w-8 bg-[#9a7f3f]" />A thoughtful start to your next step</p><h1 className="max-w-2xl font-serif text-5xl leading-[1.02] tracking-[-.055em] sm:text-6xl lg:text-[4.6rem]">Make sense of the legal road <i className="font-normal text-[#9a7f3f]">ahead.</i></h1><p className="mt-7 max-w-xl text-base leading-7 text-[#718074]">Bring documents, questions, and next steps into one calm workspace. NyayaAI helps you prepare with greater clarity before speaking with a qualified advocate.</p><div className="mt-9 flex flex-wrap items-center gap-3"><button onClick={onSignUp} className="primary-button rounded-full px-6 py-3.5">Create your workspace <ArrowUpRight size={16} /></button>{demoStatus.enabled && <button onClick={onDemoLogin} disabled={demoLoading} className="secondary-button rounded-full px-5 py-3.5">{demoLoading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Explore the demo</button>}</div>{demoStatus.enabled && <p className="mt-4 max-w-lg text-xs leading-5 text-[#829085]">Shared development workspace. Everyone uses the same demo account; please do not enter personal or real case information.</p>}{demoError && <p className="mt-3 text-sm text-[#9b4737]" role="alert">{demoError}</p>}<div className="mt-11 flex items-center gap-4 border-t border-[#dfe2d8] pt-6 text-xs text-[#788579]"><div className="flex -space-x-2"><span className="avatar-dot">01</span><span className="avatar-dot avatar-dot-gold">02</span><span className="avatar-dot avatar-dot-light">03</span></div><span>Understand documents · prepare questions · plan with care</span></div></div>
-        <div className="hero-visual relative mx-auto w-full max-w-[540px]" aria-label="Illustration of the NyayaAI workspace"><div className="hero-orbit hero-orbit-one"/><div className="hero-orbit hero-orbit-two"/><div className="hero-glow"/><div className="hero-card relative z-10"><div className="flex items-center justify-between border-b border-[#e8e8de] px-6 py-5"><div className="flex items-center gap-3"><img src="/logo.svg" className="h-8 w-8" alt=""/><span><b className="block font-serif text-sm">A clearer picture</b><small className="text-[10px] text-[#829085]">Your preparation workspace</small></span></div><span className="rounded-full bg-[#edf2e9] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-[#46674b]">Ready when you are</span></div><div className="p-6"><div className="mb-5 flex items-center gap-3 rounded-2xl bg-[#f2f3ed] p-4"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#315441] text-[#e6d9b0]"><FileText size={18}/></div><div className="min-w-0 flex-1"><b className="block truncate text-xs">Notice for review.pdf</b><small className="text-[10px] text-[#829085]">Document overview</small></div><span className="badge badge-green">Reviewed</span></div><p className="mb-3 text-[9px] font-bold uppercase tracking-[.2em] text-[#9a7f3f]">A useful place to begin</p><h3 className="font-serif text-2xl tracking-tight">What matters, at a glance.</h3><p className="mt-2 text-xs leading-6 text-[#718074]">Turn dense paperwork into a plain-language starting point, with details to revisit and questions to bring to counsel.</p><div className="mt-6 space-y-3"><div className="preview-row"><span className="preview-index">01</span><span><b>Key points</b><small>See the main details in context</small></span><ChevronRight size={15}/></div><div className="preview-row"><span className="preview-index">02</span><span><b>Questions to prepare</b><small>Organize what you want to ask</small></span><ChevronRight size={15}/></div><div className="preview-row"><span className="preview-index">03</span><span><b>Possible next steps</b><small>Build a practical checklist</small></span><ChevronRight size={15}/></div></div><div className="mt-6 flex items-start gap-2 rounded-xl border border-[#e8e4d3] bg-[#fbf8ee] p-3 text-[10px] leading-5 text-[#766944]"><Info size={14} className="mt-0.5 shrink-0"/>A preparation aid, designed to support conversations with a qualified advocate.</div></div></div><div className="float-note float-note-top"><span className="float-icon"><Scale size={15}/></span><span><b>Clarity, with care</b><small>Built for thoughtful preparation</small></span></div><div className="float-note float-note-bottom"><span className="h-2 w-2 rounded-full bg-[#87a274]"/><span><b>Your next step</b><small>One thing at a time</small></span></div></div>
-      </section>
-      <section id="approach" className="border-y border-[#dfe2d8] bg-[#eef0e8] px-5 py-16 lg:px-10 lg:py-20"><div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><div><p className="mb-4 text-[10px] font-bold uppercase tracking-[.22em] text-[#9a7f3f]">A measured approach</p><h2 className="max-w-lg font-serif text-4xl leading-tight tracking-[-.04em]">Useful support, with people still at the centre.</h2></div><div className="grid gap-8 sm:grid-cols-3">{[["01", "Bring context", "Add a document or describe the situation you are working through."], ["02", "Find the shape", "Review a plain-language summary and organize important details."], ["03", "Prepare to act", "Make a checklist and bring better questions to a qualified advocate."]].map(([n, title, body]) => <article key={n} className="approach-item"><span>{n}</span><h3 className="mt-5 font-serif text-xl">{title}</h3><p className="mt-2 text-sm leading-6 text-[#718074]">{body}</p></article>)}</div></div></section>
-      <section id="capabilities" className="mx-auto max-w-7xl px-5 py-20 lg:px-10 lg:py-24"><div className="mb-10 flex flex-wrap items-end justify-between gap-5"><div><p className="mb-3 text-[10px] font-bold uppercase tracking-[.22em] text-[#9a7f3f]">One considered workspace</p><h2 className="font-serif text-4xl tracking-[-.04em]">Clarity, from first read to next step.</h2></div><p className="max-w-md text-sm leading-6 text-[#718074]">Simple tools to help you collect your thoughts, understand what you have, and prepare for a more informed conversation.</p></div><div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">{[{ icon: FileText, title: "Understand documents", body: "See key details and plain-language explanations in one place." }, { icon: MessageCircle, title: "Ask with context", body: "Explore questions alongside the documents you are reviewing." }, { icon: WandSparkles, title: "Plan next steps", body: "Turn a complex situation into a practical preparation checklist." }, { icon: Clipboard, title: "Prepare a first draft", body: "Use structured templates to organize information for review." }].map(({ icon: Icon, title, body }, i) => <article className="capability-card" key={title} style={{ animationDelay: `${i * 90}ms` }}><span className="capability-icon"><Icon size={19}/></span><h3 className="mt-8 font-serif text-xl">{title}</h3><p className="mt-3 text-sm leading-6 text-[#718074]">{body}</p><span className="mt-7 block h-px w-10 bg-[#c9b87e]"/></article>)}</div></section>
-      <section id="principles" className="mx-5 mb-16 overflow-hidden rounded-[2rem] bg-[#203e2d] px-6 py-12 text-[#f7f5ef] sm:mx-10 lg:mx-auto lg:max-w-7xl lg:px-14 lg:py-16"><div className="grid items-center gap-8 md:grid-cols-[1fr_auto]"><div><p className="mb-4 text-[10px] font-bold uppercase tracking-[.22em] text-[#d6c897]">Built for understanding</p><h2 className="max-w-2xl font-serif text-3xl leading-tight tracking-[-.03em] sm:text-4xl">Technology can organize the information. Your advocate brings the judgment.</h2><p className="mt-4 max-w-2xl text-sm leading-6 text-[#b9c7b9]">NyayaAI offers preliminary information and preparation tools. It does not replace legal advice, representation, or professional review.</p></div><button onClick={onSignUp} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#e2d7b4] px-6 py-3 text-sm font-semibold text-[#203e2d] transition hover:-translate-y-0.5 hover:bg-[#eee5cb]">Begin with clarity <ArrowUpRight size={16}/></button></div></section>
-    </main>
-    <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 pb-8 text-[11px] text-[#829085] sm:flex-row sm:items-center sm:justify-between lg:px-10"><span>© {new Date().getFullYear()} NyayaAI</span><span>Preliminary information and preparation support · Not legal advice</span><a className="landing-link" href="#top">Back to top ↑</a></footer>
-  </div>;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
+
+  return (
+    <div className="editorial-site">
+      <header className="editorial-header">
+        <a href="#top" className="editorial-brand" aria-label="NyayaAI home">
+          <img src="/logo.svg" alt="" />
+          <span>NyayaAI<small>LEGAL CLARITY, CONSIDERED</small></span>
+        </a>
+        <div className="editorial-location"><span>INDIA</span><small>Preparation for the road ahead</small></div>
+        <button className="mobile-menu-button site-menu-button" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
+        <nav className={`editorial-nav ${menuOpen ? "editorial-nav-open" : ""}`} aria-label="Main navigation">
+          <a href="#approach" onClick={closeMenu}>Approach</a>
+          <a href="#tools" onClick={closeMenu}>What it helps with</a>
+          <button className="nav-signin" onClick={() => { closeMenu(); onSignIn(); }}>Sign in</button>
+          <button className="nav-create" onClick={() => { closeMenu(); onSignUp(); }}>Open your workspace <ArrowUpRight size={14} /></button>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section className="editorial-hero" aria-labelledby="hero-title">
+          <div className="hero-copy">
+            <p className="hero-kicker"><span /> A CLEARER WAY THROUGH THE PAPERWORK</p>
+            <h1 id="hero-title">The law,<br />made <em>legible.</em></h1>
+            <p className="hero-description">Understand what you’re reading. Gather the details that matter. Take a clearer next step.</p>
+            <div className="hero-actions">
+              <button className="hero-primary" onClick={onSignUp}>Create your workspace <ArrowUpRight size={16} /></button>
+              {demoStatus.enabled && <button className="hero-secondary" disabled={demoLoading} onClick={onDemoLogin}>{demoLoading ? <Loader2 size={15} className="animate-spin" /> : null} Explore the demo</button>}
+            </div>
+            {demoStatus.enabled && <p className="demo-note">Shared development workspace · please do not add personal or real case information.</p>}
+            {demoError && <p className="auth-inline-error" role="alert">{demoError}</p>}
+            <div className="hero-index"><span>01</span><i />DOCUMENTS · QUESTIONS · NEXT STEPS</div>
+          </div>
+          <figure className="hero-image">
+            <img src="/images/nyaya-architecture.jpg" alt="Warm light moving across carved stone columns" fetchPriority="high" />
+            <div className="hero-image-shade" />
+            <figcaption><span>NYAYA / INDIA</span><span>A considered starting point</span></figcaption>
+            <div className="hero-image-index">01 <span>/</span> 04</div>
+          </figure>
+          <div className="hero-edge-note"><span>AN INFORMATION &amp; PREPARATION TOOL</span><span>EST. FOR CLARITY</span></div>
+        </section>
+
+        <section className="editorial-statement" id="approach">
+          <div className="editorial-section-meta"><span>01 / THE APPROACH</span><span>START WITH WHAT YOU HAVE</span></div>
+          <div className="statement-grid">
+            <h2>Complex legal language.<br /><em>A more human first step.</em></h2>
+            <div className="statement-aside"><p>Important documents can be difficult to read, especially when you’re already dealing with a lot. NyayaAI helps you organize the information and prepare for a more useful conversation with an advocate.</p><a href="#tools" className="editorial-text-link">See how it works <ArrowUpRight size={14} /></a></div>
+          </div>
+          <div className="statement-rule"><span>CLARITY IS A PRACTICE</span><span>READ · REVIEW · PREPARE</span></div>
+        </section>
+
+        <section className="editorial-tools" id="tools">
+          <div className="editorial-section-meta"><span>02 / THE WORKSPACE</span><span>FOUR USEFUL TOOLS</span></div>
+          <div className="tools-intro"><h2>One situation.<br /><em>Better organized.</em></h2><p>Move from a first read to a considered next step, at your own pace.</p></div>
+          <div className="editorial-tool-list">
+            <article className="editorial-tool-row"><span className="tool-number">01</span><div><h3>Understand a document</h3><p>Review key points, plain-language explanations, dates, and details to revisit.</p></div><FileText size={18} /><span className="tool-file-label">DOCUMENT / REVIEW</span></article>
+            <article className="editorial-tool-row"><span className="tool-number">02</span><div><h3>Ask a question</h3><p>Explore what you’re unsure about, with clear availability and source context.</p></div><MessageCircle size={18} /><span className="tool-file-label">QUESTIONS / CONTEXT</span></article>
+            <article className="editorial-tool-row"><span className="tool-number">03</span><div><h3>Plan what to prepare</h3><p>Turn a situation into practical steps and a checklist to discuss with counsel.</p></div><BookOpen size={18} /><span className="tool-file-label">PREPARATION / PLAN</span></article>
+            <article className="editorial-tool-row"><span className="tool-number">04</span><div><h3>Begin a structured draft</h3><p>Gather the information needed for a preliminary document for professional review.</p></div><Clipboard size={18} /><span className="tool-file-label">DRAFT / REVIEW</span></article>
+          </div>
+        </section>
+
+        <section className="editorial-process">
+          <div className="process-topline"><span>03 / A SIMPLE PROCESS</span><span>TAKE IT ONE STEP AT A TIME</span></div>
+          <h2>Read what you have.<br /><em>Decide what comes next.</em></h2>
+          <div className="process-steps">
+            <div><span>01</span><h3>Bring the context</h3><p>Upload a supported document or describe what you’re working through.</p></div>
+            <div><span>02</span><h3>Make sense of it</h3><p>Review the information and note what you want to understand better.</p></div>
+            <div><span>03</span><h3>Prepare for a conversation</h3><p>Organize questions and details to discuss with a qualified advocate.</p></div>
+          </div>
+        </section>
+
+        <section className="editorial-cta" id="principles">
+          <div className="cta-meta"><span>04 / WHEN YOU’RE READY</span><span>NYAYA · WORKSPACE</span></div>
+          <h2>A clearer next step<br /><em>starts here.</em></h2>
+          <div className="cta-bottom"><p>Keep your documents, notes, and preparation in one considered workspace.</p><button onClick={onSignUp}>Create your workspace <ArrowUpRight size={16} /></button></div>
+        </section>
+      </main>
+
+      <footer className="editorial-footer"><a href="#top" className="footer-brand"><img src="/logo.svg" alt="" /> NyayaAI</a><span>Preliminary information · Not legal advice</span><a href="#top" className="footer-top">BACK TO TOP ↑</a></footer>
+    </div>
+  );
 }
 
 function AuthScreen({ mode, setMode, email, setEmail, password, setPassword, name, setName, error, loading, onSubmit, demoStatus, onDemoLogin, onBack }: { mode: "login" | "signup"; setMode: (mode: "login" | "signup") => void; email: string; setEmail: (value: string) => void; password: string; setPassword: (value: string) => void; name: string; setName: (value: string) => void; error: string | null; loading: boolean; onSubmit: (event: React.FormEvent) => void; demoStatus: DemoStatus; onDemoLogin: () => void; onBack: () => void }) {
-  return <div className="min-h-screen bg-[#315441] p-5 text-[#17231d] sm:p-10"><div className="mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-6xl overflow-hidden rounded-[2rem] bg-[#f7f5ef] shadow-2xl lg:grid-cols-[1.05fr_.95fr]"><div className="relative hidden overflow-hidden bg-[#203e2d] p-12 text-[#f7f5ef] lg:flex lg:flex-col lg:justify-between"><div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-[#d6c897]/20"/><div className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full border border-[#d6c897]/20"/><div className="relative"><button onClick={onBack} className="mb-14 flex items-center gap-3 text-left"><img src="/logo.svg" alt="" className="h-10 w-10"/><span className="font-serif text-2xl">NyayaAI</span></button><div className="max-w-md"><p className="mb-5 text-xs font-bold uppercase tracking-[0.25em] text-[#d6c897]">A calmer way forward</p><h1 className="font-serif text-6xl leading-[0.95] tracking-[-0.06em]">Clarity for the legal road ahead.</h1><p className="mt-7 max-w-sm text-sm leading-relaxed text-[#b9c7b9]">Understand your documents, map your next steps, and prepare better questions for your advocate.</p></div></div><div className="relative flex items-center gap-3 text-xs text-[#b9c7b9]"><span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#d6c897]/40 text-[#d6c897]">01</span> Built for India · designed for clarity</div></div><div className="flex items-center justify-center p-7 sm:p-12"><div className="w-full max-w-md"><button onClick={onBack} className="mb-8 text-xs font-semibold text-[#718074] hover:text-[#315441]">← Back to home</button><div className="mb-7 lg:hidden"><img src="/logo.svg" alt="NyayaAI" className="mb-4 h-11 w-11"/><div className="font-serif text-3xl">NyayaAI</div></div><p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#9a7f3f]">Private workspace</p><h2 className="font-serif text-4xl tracking-[-0.04em]">{mode === "login" ? "Welcome back." : "Start with clarity."}</h2><p className="mt-3 text-sm text-[#718074]">{mode === "login" ? "Sign in to continue your preparation." : "Create an account to keep your work together."}</p><div className="mt-8 flex gap-6 border-b border-[#dfe2d8]"><button onClick={() => setMode("login")} className={`auth-tab ${mode === "login" ? "auth-tab-active" : ""}`}>Sign in</button><button onClick={() => setMode("signup")} className={`auth-tab ${mode === "signup" ? "auth-tab-active" : ""}`}>Create account</button></div><form onSubmit={onSubmit} className="mt-7 space-y-5">{mode === "signup" && <Field label="Full name"><input value={name} onChange={e => setName(e.target.value)} className="input" placeholder="Your name" /></Field>}<Field label="Email"><input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="input" placeholder="you@example.com" /></Field><Field label="Password"><input required minLength={6} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} className="input" placeholder="At least 6 characters" /></Field>{error && <div className="rounded-xl border border-[#e4b9ad] bg-[#fff1ed] px-4 py-3 text-sm text-[#9b4737]" role="alert">{error}</div>}<button disabled={loading} className="primary-button w-full">{loading ? <><Loader2 size={16} className="animate-spin"/> Please wait</> : <>{mode === "login" ? "Enter workspace" : "Create workspace"}<ArrowUpRight size={16}/></>}</button></form>{demoStatus.enabled && <div className="mt-6 rounded-2xl border border-[#ded8c1] bg-[#fbf8ee] p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold text-[#405246]">Development demo access</p><p className="mt-1 text-[11px] leading-5 text-[#766944]">Use this shared sign-in while the project is in development.</p></div><Sparkles size={16} className="text-[#9a7f3f]"/></div><p className="mt-3 font-mono text-[11px] text-[#526156]">Email: <b>{demoStatus.email}</b><br/>Password: <b>{demoStatus.password}</b></p><button onClick={onDemoLogin} disabled={loading} className="secondary-button mt-3 w-full">{demoLoadingLabel(loading)}Enter shared demo</button><p className="mt-2 text-[10px] leading-4 text-[#8b7650]">Shared account. Do not enter personal or real case information.</p></div>}<p className="mt-7 text-center text-[11px] leading-relaxed text-[#8b978c]">By continuing, you acknowledge that NyayaAI provides preliminary information only.</p></div></div></div></div>;
+  return (
+    <div className="auth-experience">
+      <header className="auth-topbar">
+        <button className="auth-back" onClick={onBack}>← <span>Back to home</span></button>
+        <a className="editorial-brand auth-brand" href="#home" onClick={event => { event.preventDefault(); onBack(); }}>
+          <img src="/logo.svg" alt="" /><span>NyayaAI<small>LEGAL CLARITY, CONSIDERED</small></span>
+        </a>
+        <span className="auth-topbar-note">PRIVATE WORKSPACE</span>
+      </header>
+      <main className="auth-layout">
+        <section className="auth-image-panel">
+          <img src="/images/nyaya-architecture.jpg" alt="Sunlight on carved stone architecture" />
+          <div className="auth-image-overlay" />
+          <div className="auth-image-copy"><span>NYAYA / INDIA · 01</span><h1>Find your<br /><em>footing.</em></h1><p>Take the time you need to understand the information in front of you.</p></div>
+          <span className="auth-image-caption">A CLEARER FIRST STEP</span>
+        </section>
+        <section className="auth-form-panel">
+          <div className="auth-form-inner">
+            <p className="auth-kicker">{mode === "login" ? "WELCOME BACK" : "YOUR WORKSPACE"}</p>
+            <h2>{mode === "login" ? "Continue with clarity." : "Begin with clarity."}</h2>
+            <p className="auth-intro">{mode === "login" ? "Sign in to return to your preparation." : "Create an account to keep your work together."}</p>
+            <div className="auth-tabs" role="tablist" aria-label="Sign in or create an account">
+              <button role="tab" aria-selected={mode === "login"} onClick={() => setMode("login")} className={mode === "login" ? "auth-tab-active" : ""}>Sign in</button>
+              <button role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")} className={mode === "signup" ? "auth-tab-active" : ""}>Create account</button>
+            </div>
+            <form onSubmit={onSubmit} className="auth-form">
+              {mode === "signup" && <Field label="Full name"><input value={name} onChange={event => setName(event.target.value)} className="input" autoComplete="name" placeholder="Your name" /></Field>}
+              <Field label="Email address"><input required type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className="input" placeholder="you@example.com" /></Field>
+              <Field label="Password"><input required minLength={6} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={event => setPassword(event.target.value)} className="input" placeholder="At least 6 characters" /></Field>
+              {error && <div className="auth-error" role="alert">{error}</div>}
+              <button disabled={loading} className="auth-submit">{loading ? <><Loader2 size={16} className="animate-spin" /> Please wait</> : <>{mode === "login" ? "Enter workspace" : "Create account"}<ArrowUpRight size={16} /></>}</button>
+            </form>
+            {demoStatus.enabled && <div className="demo-access"><div className="demo-access-head"><span>OPEN DEMO ACCESS</span><Sparkles size={15} /></div><p>Use the shared development workspace.</p><div className="demo-credentials"><span>{demoStatus.email}</span><span>{demoStatus.password}</span></div><button onClick={onDemoLogin} disabled={loading} className="demo-submit">Enter shared demo <ArrowUpRight size={14} /></button><small>Everyone shares this account. Do not add personal or real case information.</small></div>}
+            <p className="auth-legal-note">NyayaAI offers preliminary information and preparation tools. It is not a substitute for advice from a qualified advocate.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
 }
-function demoLoadingLabel(loading: boolean) { return loading ? <Loader2 size={14} className="animate-spin"/> : <Sparkles size={14}/>; }
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block"><span className="mb-2 block text-xs font-semibold text-[#526156]">{label}</span>{children}</label>; }
-function SectionHeader({ icon: Icon, kicker, title, description, action }: { icon: typeof FileText; kicker: string; title: string; description: string; action?: React.ReactNode }) { return <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div className="flex gap-4"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#e6eadf] text-[#315441]"><Icon size={20} /></div><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9a7f3f]">{kicker}</p><h2 className="mt-1 font-serif text-2xl tracking-[-0.03em]">{title}</h2><p className="mt-1 max-w-xl text-sm text-[#718074]">{description}</p></div></div>{action}</div>; }
-function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) { return <section className={`panel ${className}`}>{children}</section>; }
-function EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) { return <div className="empty-state"><div className="empty-icon"><Icon size={21} /></div><h3 className="font-serif text-xl">{title}</h3><p className="mt-2 max-w-sm text-sm leading-relaxed text-[#788579]">{body}</p></div>; }
-function StatusBadge({ status }: { status: string }) { const tone = status === "analyzed" ? "green" : status === "failed" ? "red" : status === "processing" ? "gold" : "neutral"; return <span className={`badge badge-${tone}`}>{status}</span>; }
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="field-label"><span>{label}</span>{children}</label>;
+}
+
+function SectionHeader({ icon: Icon, kicker, title, description, action }: { icon: typeof FileText; kicker: string; title: string; description: string; action?: React.ReactNode }) {
+  return <div className="section-heading"><div className="section-heading-icon"><Icon size={18} /></div><div className="section-heading-copy"><p>{kicker}</p><h2>{title}</h2><span>{description}</span></div>{action && <div className="section-heading-action">{action}</div>}</div>;
+}
+
+function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <section className={`panel ${className}`}>{children}</section>;
+}
+
+function EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) {
+  return <div className="empty-state"><div className="empty-icon"><Icon size={20} /></div><h3>{title}</h3><p>{body}</p></div>;
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const tone = status === "analyzed" ? "green" : status === "failed" ? "red" : status === "processing" ? "gold" : "neutral";
+  return <span className={`badge badge-${tone}`}>{status}</span>;
+}
 
 function DocumentsPanel() {
   const [docs, setDocs] = useState<DocumentItem[]>([]); const [loading, setLoading] = useState(true); const [uploading, setUploading] = useState(false); const [selectedId, setSelectedId] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
