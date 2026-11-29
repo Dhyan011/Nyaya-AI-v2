@@ -11,7 +11,7 @@ services:
     region: virginia
     branch: main
     dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
+    dockerContext: .
     autoDeploy: true
     envVars:
       - key: APP_ENV
