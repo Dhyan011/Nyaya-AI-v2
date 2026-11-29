@@ -131,7 +131,7 @@ flowchart LR
 | Backend | FastAPI (Python 3.12), SQLAlchemy, Pydantic v2 | Async, modular monolith |
 | Auth | JWT (python-jose) + bcrypt | Email + password |
 | OCR | PaddleOCR (optional `requirements-ocr.txt`) | No filename stub; reports unavailable |
-| LLM | Hugging Face Inference Providers | OpenAI-compatible chat completions; model/provider availability depends on the configured account |
+| LLM | OpenAI-compatible provider (Groq, Hugging Face, etc.) | Keep provider keys on the backend; free quotas and model access vary |
 | Embeddings | Optional sentence-transformers (`requirements-embeddings.txt`) | Real vectors only |
 | Vector store | Qdrant | Persistent local path in dev/test; server + API key in production; no RAM fallback |
 | Drafts | Jinja2 templates | 5 templates shipped |
@@ -192,7 +192,7 @@ pip install -r requirements.txt
 
 # Configure environment
 cp .env.example .env
-# Edit .env to set HF_TOKEN and a strong production JWT_SECRET (see below)
+# Edit .env to set LLM_API_KEY and a strong production JWT_SECRET (see below)
 
 # Start the backend
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -249,7 +249,12 @@ Full interactive docs available at `http://localhost:8000/docs` once backend is 
 Backend reads from `backend/.env`. Key settings:
 
 ```bash
-# Required for live model-backed workflows and document analysis
+# Recommended for development: Groq OpenAI-compatible API
+LLM_API_KEY=your_groq_api_key
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=openai/gpt-oss-20b
+
+# Or retain legacy Hugging Face configuration (used when LLM_* is blank)
 HF_TOKEN=hf_your_token_here
 HF_MODEL=meta-llama/Llama-3.1-8B-Instruct
 HF_API_BASE_URL=https://router.huggingface.co/v1
@@ -272,7 +277,7 @@ JWT_SECRET=generate-a-unique-random-secret-at-least-32-characters
 OCR_LANG=en  # hi, ta, te, mr, bn, gu, pa, kn also supported
 ```
 
-For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `HF_TOKEN`, model-backed workflows and document analysis are unavailable. AI uses the Hugging Face chat-completions router at `HF_API_BASE_URL`; choose an `HF_MODEL` that currently has an enabled Inference Provider for the account, and check any provider credits or billing requirements. OCR initialization failures and unreadable/empty OCR are reported as failed document processing; the filename is never treated as extracted text. Legal Q&A starts disabled because the registry sources are pending review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. OCR packages are isolated in `backend/requirements-ocr.txt`; PDF OCR additionally requires system Poppler tools. Embeddings, Qdrant and PDF text extraction packages are isolated in `backend/requirements-embeddings.txt`.
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; Groq is prefilled in the Render blueprint, while existing Hugging Face deployments continue to work. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. OCR initialization failures and unreadable/empty OCR are reported as failed document processing; the filename is never treated as extracted text. Legal Q&A starts disabled because registry sources have not completed review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. OCR packages are isolated in `backend/requirements-ocr.txt`; PDF OCR additionally requires system Poppler tools. Embeddings, Qdrant and PDF text extraction packages are isolated in `backend/requirements-embeddings.txt`.
 
 ---
 
@@ -285,16 +290,16 @@ For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT
 2. New Web Service on Render → connect repo
 3. Build command: `pip install -r backend/requirements.txt`
 4. Start command: `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-5. Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `JWT_SECRET`, and exact `CORS_ORIGINS`; set `HF_TOKEN` to enable model-backed workflows and document analysis
+5. Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `JWT_SECRET`, and exact `CORS_ORIGINS`; add `LLM_API_KEY` as a secret to enable model-backed workflows and document analysis
 6. Add Postgres database (free tier) → set DATABASE_URL
 7. For legal Q&A, install `backend/requirements-embeddings.txt`, configure production Qdrant (`QDRANT_URL` and `QDRANT_API_KEY`), then ingest only sources that have completed the review process. Q&A remains unavailable until this is complete.
 
 #### Frontend (Next.js on Render or Vercel)
 1. Push repo to GitHub
 2. Create a Next.js web service and connect the repository
-3. Set `API_PROXY_TARGET` to the deployed FastAPI service origin (for example, `https://nyaya-api.onrender.com`, without `/api`)
+3. Set `API_PROXY_TARGET` to the deployed FastAPI service origin (without `/api`) in Vercel Production and Preview environments. If Preview is left unset, it relays through the stable production proxy at `https://nyaya-ai-v2-r3zx.vercel.app`.
 4. Build with `npm run build` (or `bun run build`) and start with `npm run start` (or `bun run start`)
-5. Redeploy after setting the environment variable. The frontend forwards `/api/*` requests to FastAPI; without a backend URL, API requests return a clear configuration error instead of an unhelpful 404.
+5. Redeploy after changing the backend target. The frontend forwards same-origin `/api/*` calls to FastAPI, so browser CORS does not interfere with login and app requests.
 
 ### Alternative: Railway / Fly.io / HuggingFace Spaces
 

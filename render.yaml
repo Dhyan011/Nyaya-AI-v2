@@ -28,6 +28,12 @@ services:
           property: connectionString
       - key: CORS_ORIGINS
         value: '["https://nyaya-ai-v2-r3zx.vercel.app"]'
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-20b
       - key: OCR_LANG
         value: en
       - key: OCR_USE_GPU

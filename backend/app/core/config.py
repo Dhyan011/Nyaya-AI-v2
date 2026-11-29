@@ -46,6 +46,16 @@ class Settings(BaseSettings):
             raise ValueError("HF_API_BASE_URL must be an absolute HTTP or HTTPS URL")
         return normalized
 
+    @field_validator("llm_base_url")
+    @classmethod
+    def validate_llm_base_url(cls, value: str) -> str:
+        normalized = value.strip().rstrip("/")
+        if normalized:
+            parsed = urlsplit(normalized)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("LLM_BASE_URL must be an absolute HTTP or HTTPS URL")
+        return normalized
+
     # JWT
     jwt_secret: str = "change_me_in_production_please_use_a_long_random_string"
     jwt_algorithm: str = "HS256"
@@ -58,7 +68,13 @@ class Settings(BaseSettings):
     ocr_lang: str = "en"
     ocr_use_gpu: bool = False
 
-    # HuggingFace
+    # Generic OpenAI-compatible provider fields take precedence; keep the HF
+    # settings below for existing deployments.
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_base_url: str = ""
+
+    # HuggingFace legacy configuration
     hf_token: str = ""
     hf_model: str = "meta-llama/Llama-3.1-8B-Instruct"
     hf_api_base_url: str = "https://router.huggingface.co/v1"
@@ -96,6 +112,8 @@ class Settings(BaseSettings):
                 raise ValueError("APP_DEBUG must be false outside development")
             if urlsplit(self.hf_api_base_url).scheme != "https":
                 raise ValueError("HF_API_BASE_URL must use HTTPS outside development")
+            if self.llm_base_url and urlsplit(self.llm_base_url).scheme != "https":
+                raise ValueError("LLM_BASE_URL must use HTTPS outside development")
             if self.demo_login_enabled:
                 raise ValueError("DEMO_LOGIN_ENABLED is allowed only in development or test")
         if self.max_upload_mb < 1:

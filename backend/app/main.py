@@ -116,9 +116,9 @@ async def health():
         "app": settings.app_name,
         "version": "0.1.0",
         "ocr_lang": settings.ocr_lang,
-        "llm_model": settings.hf_model,
+        "llm_model": settings.llm_model or settings.hf_model,
         "semantic_retrieval": retrieval_status(),
-        "llm": "configured" if settings.hf_token else "unavailable_not_configured",
+        "llm": "configured" if (settings.llm_api_key or settings.hf_token) else "unavailable_not_configured",
     }
 
 

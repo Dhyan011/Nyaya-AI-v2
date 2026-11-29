@@ -1,4 +1,4 @@
-"""Hugging Face chat-completion client. No fake answers are returned."""
+"""OpenAI-compatible chat-completion client. No fake answers are returned."""
 from typing import List, Dict, Optional
 import asyncio
 import httpx
@@ -29,9 +29,9 @@ class LLMUnavailable(RuntimeError):
 
 class LLMService:
     def __init__(self):
-        self.token = settings.hf_token
-        self.model = settings.hf_model
-        base_url = settings.hf_api_base_url.strip().rstrip("/")
+        self.token = settings.llm_api_key.strip() or settings.hf_token.strip()
+        self.model = settings.llm_model.strip() or settings.hf_model
+        base_url = (settings.llm_base_url.strip() or settings.hf_api_base_url).rstrip("/")
         self.api_url = f"{base_url}/chat/completions" if base_url and self.model else None
 
     def _headers(self) -> Dict[str, str]:
@@ -75,7 +75,9 @@ class LLMService:
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
                 response = await client.post(self.api_url, headers=self._headers(), json=payload)
-                if response.status_code in {429, 503}:
+                # A 429 is a quota/rate-limit signal; immediately retrying the
+                # same request can consume more of a free provider's allowance.
+                if response.status_code == 503:
                     await asyncio.sleep(2)
                     response = await client.post(self.api_url, headers=self._headers(), json=payload)
                 response.raise_for_status()

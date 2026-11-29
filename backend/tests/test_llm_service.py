@@ -73,6 +73,22 @@ async def test_chat_requires_token(monkeypatch):
         await service.chat([{"role": "user", "content": "Hello"}])
 
 
+@pytest.mark.asyncio
+async def test_chat_uses_generic_openai_compatible_provider(monkeypatch):
+    monkeypatch.setattr(settings, "llm_api_key", "groq-test-key")
+    monkeypatch.setattr(settings, "llm_model", "openai/gpt-oss-20b")
+    monkeypatch.setattr(settings, "llm_base_url", "https://api.groq.example/openai/v1/")
+    client = FakeClient(FakeResponse())
+    monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", lambda **kwargs: client)
+
+    result = await LLMService().chat([{"role": "user", "content": "Hello"}])
+
+    assert result == "Model reply"
+    assert client.request["url"] == "https://api.groq.example/openai/v1/chat/completions"
+    assert client.request["headers"]["Authorization"] == "Bearer groq-test-key"
+    assert client.request["json"]["model"] == "openai/gpt-oss-20b"
+
+
 def test_production_config_rejects_debug_and_insecure_model_gateway():
     from app.core.config import Settings
 

@@ -6,7 +6,10 @@ export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 async function forward(request: NextRequest, context: RouteContext) {
-  const target = (process.env.API_PROXY_TARGET || process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/+$/, "");
+  // Vercel Preview deployments may not inherit Production environment values.
+  // Relay those requests through the stable production proxy, which has the
+  // Render origin configured. An explicit origin always takes precedence.
+  const target = (process.env.API_PROXY_TARGET || process.env.NEXT_PUBLIC_BACKEND_URL || "https://nyaya-ai-v2-r3zx.vercel.app").replace(/\/+$/, "");
   if (!target) {
     return NextResponse.json(
       { detail: "The FastAPI backend is not connected. Set API_PROXY_TARGET to the backend service URL, then redeploy." },
