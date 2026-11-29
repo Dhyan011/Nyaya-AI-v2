@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight, BookOpen, Check, ChevronRight, Clipboard, Clock3, Copy, FileCheck2,
   FileText, FolderOpen, Gavel, Grid2X2, Info, Loader2, LogOut, Menu, MessageCircle,
-  MoreHorizontal, Plus, Scale, Send, Sparkles, Upload, WandSparkles, X,
+  MoreHorizontal, Plus, Send, Sparkles, Upload, WandSparkles, X,
 } from "lucide-react";
 import { api, type User, type DocumentItem, type Chat, type ChatMessage, type ChatStatus, type Workflow, type DraftTemplate, type Draft, type DemoStatus } from "@/lib/api";
 
@@ -26,7 +26,6 @@ export default function Home() {
   const [name, setName] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [demoStatus, setDemoStatus] = useState<DemoStatus>({ enabled: false });
 
@@ -95,9 +94,6 @@ export default function Home() {
     <div className="workspace-shell">
       <header className="workspace-topbar">
         <div className="workspace-brand-group">
-          <button className="mobile-menu-button" aria-label="Open workspace navigation" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}>
-            {mobileNav ? <X size={18} /> : <Menu size={18} />}
-          </button>
           <a className="workspace-brand" href="#workspace-home" aria-label="NyayaAI workspace">
             <img src="/logo.svg" alt="" />
             <span>NyayaAI<small>Workspace</small></span>
@@ -105,6 +101,14 @@ export default function Home() {
           <span className="topbar-divider" />
           <span className="topbar-context">Personal workspace</span>
         </div>
+        <nav className="workspace-topnav" aria-label="Workspace sections">
+          {tabs.map(({ key, label, icon: Icon }) => (
+            <button key={key} onClick={() => setTab(key)} className={`workspace-nav-item ${tab === key ? "workspace-nav-active" : ""}`} aria-current={tab === key ? "page" : undefined}>
+              <Icon size={19} strokeWidth={1.7} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
         <div className="workspace-account">
           <span className="account-initial">{(user.name || user.email).slice(0, 1).toUpperCase()}</span>
           <span className="account-name">{user.name || user.email}</span>
@@ -113,26 +117,6 @@ export default function Home() {
       </header>
 
       <div className="workspace-layout">
-        <aside className={`workspace-sidebar ${mobileNav ? "workspace-sidebar-open" : ""}`}>
-          <div className="sidebar-mobile-head"><span className="sidebar-label">Workspace</span><button onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div>
-          <p className="sidebar-label sidebar-desktop-label">Workspace</p>
-          <nav className="workspace-nav" aria-label="Workspace sections">
-            {tabs.map(({ key, label, icon: Icon, eyebrow }) => (
-              <button key={key} onClick={() => { setTab(key); setMobileNav(false); }} className={`workspace-nav-item ${tab === key ? "workspace-nav-active" : ""}`} aria-current={tab === key ? "page" : undefined}>
-                <Icon size={17} strokeWidth={1.7} />
-                <span><b>{label}</b><small>{eyebrow}</small></span>
-                {tab === key && <span className="nav-active-mark" />}
-              </button>
-            ))}
-          </nav>
-          <div className="sidebar-note">
-            <Scale size={16} />
-            <p>Made for preparation.</p>
-            <span>Bring a clearer set of questions to your next conversation with an advocate.</span>
-          </div>
-          <p className="sidebar-disclaimer">Generated content is preliminary and should be reviewed before use.</p>
-        </aside>
-
         <main className="workspace-main" id="workspace-home">
           <div className="workspace-page-heading">
             <div>
