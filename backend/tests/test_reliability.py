@@ -83,13 +83,15 @@ async def test_unavailable_llm_does_not_generate_document_analysis(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_no_sources_returns_explicit_insufficient_sources(monkeypatch):
-    async def empty(*args, **kwargs): return []
-    monkeypatch.setattr(rag_service, "retrieve_context", empty)
+async def test_no_sources_uses_general_information_fallback(monkeypatch):
+    monkeypatch.setattr(rag_service, "retrieval_status", lambda: "unavailable_sources")
+    async def general(*args, **kwargs):
+        return "The filing process depends on the public authority."
+    monkeypatch.setattr(rag_service.llm_service, "chat", general)
     result = await rag_service.answer_question("What is the limitation period?")
-    assert result["analysis_status"] == "unavailable_sources"
+    assert result["analysis_status"] == "general_information"
     assert result["sources"] == []
-    assert "UNAVAILABLE" in result["answer"]
+    assert result["answer"].startswith("General information only — not legal advice.")
 
 
 @pytest.mark.asyncio

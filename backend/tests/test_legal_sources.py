@@ -187,13 +187,38 @@ async def test_status_exposes_pending_sources_before_model_or_index(monkeypatch)
 
 
 @pytest.mark.asyncio
+async def test_unavailable_legal_index_falls_back_to_general_information(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(rag_service, "retrieval_status", lambda: "unavailable_sources")
+
+    async def model(messages, **kwargs):
+        captured["messages"] = messages
+        captured["system_prompt"] = kwargs["system_prompt"]
+        return "You can submit an RTI request through the relevant public authority."
+
+    monkeypatch.setattr(rag_service.llm_service, "chat", model)
+    result = await rag_service.answer_question(
+        "How do I file RTI?", history=[{"role": "user", "content": "I live in India."}]
+    )
+
+    assert result["analysis_status"] == "general_information"
+    assert result["sources"] == []
+    assert result["answer"].startswith("General information only")
+    assert "do not invent citations" in captured["system_prompt"]
+    assert [message["role"] for message in captured["messages"]] == ["user", "user"]
+
+
+@pytest.mark.asyncio
 async def test_irrelevant_query_abstains_without_citations(monkeypatch):
     monkeypatch.setattr(rag_service, "retrieval_status", lambda: "available")
     async def empty(*args, **kwargs):
         return []
     monkeypatch.setattr(rag_service, "retrieve_context", empty)
+    async def general(messages, **kwargs):
+        return "General information only — not legal advice. A helpful starting point."
+    monkeypatch.setattr(rag_service.llm_service, "chat", general)
     result = await rag_service.answer_question("unrelated query")
-    assert result["analysis_status"] == "unavailable_irrelevant"
+    assert result["analysis_status"] == "general_information"
     assert result["sources"] == []
 
 

@@ -10,7 +10,7 @@ from loguru import logger
 from ..core.config import settings
 from .embed_service import embedding_service, vector_store
 from .legal_sources import load_registry
-from .llm_service import llm_service, LLMUnavailable, SYSTEM_PROMPT
+from .llm_service import llm_service, LLMUnavailable, SYSTEM_PROMPT, GENERAL_INFORMATION_PROMPT
 
 MIN_RELEVANCE_SCORE = 0.55
 
@@ -144,24 +144,8 @@ def _validated_citation_indices(answer: str, source_count: int) -> list[int] | N
 
 
 async def answer_question(question: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
-    """Answer only with reviewed, relevant indexed text; otherwise state why unavailable."""
+    """Use reviewed sources when available, otherwise answer as general information."""
     status = retrieval_status()
-    if status != "available":
-        message = {
-            "unavailable_model": "The legal embedding model is unavailable.",
-            "unavailable_storage": "Persistent legal-source storage is not configured.",
-            "unavailable_index": "The verified legal index is unavailable or incompatible.",
-            "unavailable_empty_index": "No reviewed legal sources are currently indexed.",
-            "unavailable_sources": "No legal sources have completed dated review; legal Q&A is disabled.",
-        }.get(status, "Legal source retrieval is unavailable.")
-        return {"answer": f"[ANSWER UNAVAILABLE] {message} Please consult an advocate or an authoritative source.", "sources": [], "analysis_status": status}
-    try:
-        hits = await retrieve_context(question, top_k=4)
-    except Exception as exc:
-        logger.warning("Legal retrieval failed ({})", type(exc).__name__)
-        return {"answer": "[ANSWER UNAVAILABLE] Legal source retrieval failed safely. Please consult an advocate or an authoritative source.", "sources": [], "analysis_status": "unavailable_index"}
-    if not hits:
-        return {"answer": "[ANSWER UNAVAILABLE] No sufficiently relevant reviewed legal text was found for this question. Please consult an advocate or an authoritative source.", "sources": [], "analysis_status": "unavailable_irrelevant"}
     recent_user_history = [
         {"role": "user", "content": item["content"]}
         for item in (history or [])
@@ -170,9 +154,19 @@ async def answer_question(question: str, history: list[dict[str, str]] | None = 
         and isinstance(item.get("content"), str)
         and item["content"].strip()
     ][-4:]
+    messages = recent_user_history + [{"role": "user", "content": question}]
+    if status != "available":
+        return await _general_information_answer(messages)
+    try:
+        hits = await retrieve_context(question, top_k=4)
+    except Exception as exc:
+        logger.warning("Legal retrieval failed ({})", type(exc).__name__)
+        return await _general_information_answer(messages)
+    if not hits:
+        return await _general_information_answer(messages)
     try:
         answer = await llm_service.chat(
-            recent_user_history + [{"role": "user", "content": question}],
+            messages,
             context=build_context_block(hits), max_new_tokens=600,
             system_prompt=SYSTEM_PROMPT,
         )
@@ -184,3 +178,30 @@ async def answer_question(question: str, history: list[dict[str, str]] | None = 
     if cited_indices is None:
         return {"answer": "[ANSWER UNAVAILABLE] The language model did not return a verifiable reference to the supplied legal text.", "sources": [], "analysis_status": "unavailable_unsupported_answer"}
     return {"answer": answer, "sources": _citations([hits[index] for index in cited_indices]), "analysis_status": "available"}
+
+
+async def _general_information_answer(messages: list[dict[str, str]]) -> dict[str, Any]:
+    """Keep chat useful without pretending unreviewed model output has citations."""
+    try:
+        answer = await llm_service.chat(
+            messages,
+            max_new_tokens=600,
+            system_prompt=GENERAL_INFORMATION_PROMPT,
+        )
+    except LLMUnavailable:
+        return {
+            "answer": "The assistant is temporarily unavailable. Please try again shortly or consult a qualified advocate for urgent matters.",
+            "sources": [],
+            "analysis_status": "unavailable_model",
+        }
+    if not isinstance(answer, str) or not answer.strip():
+        return {
+            "answer": "The assistant is temporarily unavailable. Please try again shortly.",
+            "sources": [],
+            "analysis_status": "unavailable_model",
+        }
+    disclaimer = "General information only — not legal advice."
+    answer = answer.strip()
+    if not answer.lower().startswith("general information only"):
+        answer = f"{disclaimer}\n\n{answer}"
+    return {"answer": answer, "sources": [], "analysis_status": "general_information"}

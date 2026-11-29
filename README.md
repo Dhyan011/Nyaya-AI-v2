@@ -1,7 +1,7 @@
 # NyayaAI — AI-Powered Legal Intelligence & Workflow Platform
 
-> Legal document and workflow platform. Legal Q&A is disabled until official sources
-> have a dated human review and are ingested into a persistent, citation-backed index.
+> Legal document and workflow platform. The assistant provides clearly labeled general
+> information when reviewed official sources are not available, and citations when they are.
 
 ![Status](https://img.shields.io/badge/status-MVP-yellow)
 ![Stack](https://img.shields.io/badge/stack-Next.js%20%2B%20FastAPI%20%2B%20Python-blue)
@@ -33,7 +33,7 @@ The platform does NOT replace lawyers — it acts as an intelligent legal compan
 
 1. **Document Intelligence** — Upload supported PDF/image/TXT files. OCR and model-backed analysis run only when their dependencies and services are available; failures are surfaced as unavailable/failed rather than fabricated summaries. Regex dates are explicitly uncertain text matches.
 
-2. **AI Legal Assistant** — Q&A uses only relevant official legal references with review metadata. The India Code sources discovered so far are pending human review, so the default deployment reports Q&A unavailable. See [`docs/legal-sources/README.md`](docs/legal-sources/README.md).
+2. **AI Legal Assistant** — Uses reviewed official references and citations when the legal index is ready. Until then, it answers with clearly labeled general information and does not invent citations. OpenRouter availability and free-tier quotas can affect responses.
 
 3. **Workflow Generator** — The API returns validated model output when available, otherwise a clearly labeled template fallback; all timeframes are planning estimates, not legal deadlines.
 
@@ -121,7 +121,7 @@ flowchart LR
   linkStyle default stroke:#849181,stroke-width:1.5px
 ```
 
-**Request flow:** Caddy serves the Next.js site and sends `/api/*` requests to FastAPI. In local development, Next.js can also rewrite API requests directly to FastAPI. Uploaded documents are saved per user, then OCR and model analysis run when their optional services are configured. Legal chat answers are returned only when reviewed, current, relevant source text is available; otherwise the API reports why answers are unavailable.
+**Request flow:** Caddy serves the Next.js site and sends `/api/*` requests to FastAPI. In local development, Next.js can also rewrite API requests directly to FastAPI. Uploaded documents are saved per user, then OCR and model analysis run when their optional services are configured. Legal chat uses reviewed, current, relevant source text and citations when available; otherwise it returns clearly labeled general information without claiming source verification.
 
 ### Tech Stack
 
@@ -277,7 +277,7 @@ JWT_SECRET=generate-a-unique-random-secret-at-least-32-characters
 OCR_LANG=en  # English is included in the Render Docker image
 ```
 
-For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `openrouter/free` model router for development, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render Blueprint installs Tesseract from `backend/Dockerfile`; English is included. Install additional Tesseract language packs in that Dockerfile before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. Legal Q&A starts disabled because registry sources have not completed review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `openrouter/free` model router for development, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render Blueprint installs Tesseract from `backend/Dockerfile`; English is included. Install additional Tesseract language packs in that Dockerfile before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. To enable citation-backed legal answers, a qualified reviewer must pin the exact official PDF hash, review date and currentness, then configure persistent Qdrant and embeddings and run the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Until then, chat falls back to general information, clearly labeled without official citations. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
 
 ---
 
