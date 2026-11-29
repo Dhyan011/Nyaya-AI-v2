@@ -31,9 +31,9 @@ services:
       - key: LLM_API_KEY
         sync: false
       - key: LLM_BASE_URL
-        value: https://api.groq.com/openai/v1
+        value: https://openrouter.ai/api/v1
       - key: LLM_MODEL
-        value: openai/gpt-oss-20b
+        value: openrouter/free
       - key: OCR_LANG
         value: en
       - key: OCR_USE_GPU

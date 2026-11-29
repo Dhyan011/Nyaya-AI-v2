@@ -131,7 +131,7 @@ flowchart LR
 | Backend | FastAPI (Python 3.12), SQLAlchemy, Pydantic v2 | Async, modular monolith |
 | Auth | JWT (python-jose) + bcrypt | Email + password |
 | OCR | PaddleOCR (optional `requirements-ocr.txt`) | No filename stub; reports unavailable |
-| LLM | OpenAI-compatible provider (Groq, Hugging Face, etc.) | Keep provider keys on the backend; free quotas and model access vary |
+| LLM | OpenRouter (OpenAI-compatible) | Keep provider keys on the backend; free quotas and model availability vary |
 | Embeddings | Optional sentence-transformers (`requirements-embeddings.txt`) | Real vectors only |
 | Vector store | Qdrant | Persistent local path in dev/test; server + API key in production; no RAM fallback |
 | Drafts | Jinja2 templates | 5 templates shipped |
@@ -249,10 +249,10 @@ Full interactive docs available at `http://localhost:8000/docs` once backend is 
 Backend reads from `backend/.env`. Key settings:
 
 ```bash
-# Recommended for development: Groq OpenAI-compatible API
-LLM_API_KEY=your_groq_api_key
-LLM_BASE_URL=https://api.groq.com/openai/v1
-LLM_MODEL=openai/gpt-oss-20b
+# Recommended for development: OpenRouter's free-model router
+LLM_API_KEY=your_openrouter_api_key
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_MODEL=openrouter/free
 
 # Or retain legacy Hugging Face configuration (used when LLM_* is blank)
 HF_TOKEN=hf_your_token_here
@@ -277,7 +277,7 @@ JWT_SECRET=generate-a-unique-random-secret-at-least-32-characters
 OCR_LANG=en  # hi, ta, te, mr, bn, gu, pa, kn also supported
 ```
 
-For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; Groq is prefilled in the Render blueprint, while existing Hugging Face deployments continue to work. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. OCR initialization failures and unreadable/empty OCR are reported as failed document processing; the filename is never treated as extracted text. Legal Q&A starts disabled because registry sources have not completed review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. OCR packages are isolated in `backend/requirements-ocr.txt`; PDF OCR additionally requires system Poppler tools. Embeddings, Qdrant and PDF text extraction packages are isolated in `backend/requirements-embeddings.txt`.
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `openrouter/free` model router for development, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. OCR initialization failures and unreadable/empty OCR are reported as failed document processing; the filename is never treated as extracted text. Legal Q&A starts disabled because registry sources have not completed review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. OCR packages are isolated in `backend/requirements-ocr.txt`; PDF OCR additionally requires system Poppler tools. Embeddings, Qdrant and PDF text extraction packages are isolated in `backend/requirements-embeddings.txt`.
 
 ---
 
@@ -290,7 +290,7 @@ For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT
 2. New Web Service on Render → connect repo
 3. Build command: `pip install -r backend/requirements.txt`
 4. Start command: `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-5. Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `JWT_SECRET`, and exact `CORS_ORIGINS`; add `LLM_API_KEY` as a secret to enable model-backed workflows and document analysis
+5. Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `JWT_SECRET`, and exact `CORS_ORIGINS`; add your OpenRouter API key as the secret `LLM_API_KEY` to enable model-backed workflows and document analysis
 6. Add Postgres database (free tier) → set DATABASE_URL
 7. For legal Q&A, install `backend/requirements-embeddings.txt`, configure production Qdrant (`QDRANT_URL` and `QDRANT_API_KEY`), then ingest only sources that have completed the review process. Q&A remains unavailable until this is complete.
 
