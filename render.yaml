@@ -6,12 +6,12 @@ databases:
 services:
   - type: web
     name: nyaya-ai-backend
-    runtime: python
+    runtime: docker
     plan: free
     region: virginia
     branch: main
-    buildCommand: pip install -r backend/requirements.txt
-    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     autoDeploy: true
     envVars:
       - key: APP_ENV

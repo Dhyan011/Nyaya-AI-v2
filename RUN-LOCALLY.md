@@ -137,16 +137,17 @@ You'll see 4 tabs:
    ```
 4. Confirm the selected model has an enabled Inference Provider for the account. Stop the backend (Ctrl+C) and restart it. Model-backed workflows/document analysis can then call the provider; legal Q&A remains disabled without a reviewed legal corpus and configured persistent index.
 
-### Real OCR (optional, ~500 MB)
+### OCR
 
 ```powershell
 .\venv\Scripts\Activate.ps1
-pip install -r requirements-ocr.txt
+pip install -r requirements.txt
+# Also install Tesseract for your operating system (English language data required).
 ```
 
 Edit `backend/.env`:
 ```
-OCR_LANG=hi    # or: en, ta, te, mr, bn, gu, pa, kn
+OCR_LANG=en    # Other languages require their matching Tesseract language pack.
 ```
 
 ### Legal Q&A / retrieval status

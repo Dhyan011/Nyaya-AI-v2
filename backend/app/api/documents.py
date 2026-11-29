@@ -6,13 +6,14 @@ import uuid
 from pathlib import Path
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
+from loguru import logger
 from sqlalchemy.orm import Session
 from ..core.config import settings
 from ..core.deps import get_current_user
 from ..db.session import get_db
 from ..db.models import User, Document
 from .schemas import DocumentOut, MessageOut
-from ..services.ocr_service import ocr_service
+from ..services.ocr_service import OCRUnavailableError, ocr_service
 from ..services.doc_intelligence import analyze_document
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -87,10 +88,17 @@ def _analyze_document_task(doc_id: str):
         if not doc:
             return
         try:
-            ocr_text = ocr_service.extract_text(doc.file_path)
+            try:
+                ocr_text = ocr_service.extract_text(doc.file_path)
+            except OCRUnavailableError as exc:
+                logger.warning("OCR failed for document {}: {}", doc_id, exc)
+                doc.status = "failed"
+                doc.error = str(exc)
+                db.commit()
+                return
             if not ocr_text or len(ocr_text.strip()) < 20:
                 doc.status = "failed"
-                doc.error = "OCR unavailable or insufficient readable text; no legal analysis was generated."
+                doc.error = "No readable text was found. Try a clearer scan or a text-based PDF."
                 db.commit()
                 return
             doc.ocr_text = ocr_text
@@ -110,12 +118,13 @@ def _analyze_document_task(doc_id: str):
             doc.error = None
             doc.analyzed_at = datetime.utcnow()
             db.commit()
-        except Exception:
+        except Exception as exc:
+            logger.exception("Document analysis failed for {}", doc_id)
             db.rollback()
             doc = db.query(Document).filter(Document.id == doc_id).first()
             if doc:
                 doc.status = "failed"
-                doc.error = "Document processing failed; please retry or consult a professional."
+                doc.error = "Text was extracted, but AI analysis failed. Check the OpenRouter API key and model settings, then retry."
                 db.commit()
     finally:
         db.close()

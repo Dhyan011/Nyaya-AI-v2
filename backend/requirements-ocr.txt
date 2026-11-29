@@ -1,6 +1,3 @@
-# Optional OCR runtime; PDF processing additionally requires system Poppler tools.
+# Compatibility include for older setup instructions. OCR Python packages are
+# now installed with the backend; Tesseract itself is provided by the OS image.
 -r requirements.txt
-paddleocr>=2.7.0
-paddlepaddle>=2.6.0
-pdf2image>=1.16.0
-Pillow>=10.0.0

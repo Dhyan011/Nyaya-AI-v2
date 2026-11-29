@@ -74,7 +74,7 @@ flowchart LR
 
   subgraph ai["03 · AI & evidence"]
     direction TB
-    ocr["OCR<br/>PaddleOCR · optional"]:::aiNode
+    ocr["PDF text extraction + Tesseract OCR"]:::aiNode
     analysis["Document analysis<br/>validated structured output"]:::aiNode
     workflow["Workflow generation<br/>model or labeled fallback"]:::aiNode
     review["Reviewed legal sources<br/>allowlist · dated review · hashes"]:::reviewNode
@@ -130,7 +130,7 @@ flowchart LR
 | Frontend | Next.js 16, TypeScript, Tailwind CSS, shadcn/ui | Single-page tabbed app |
 | Backend | FastAPI (Python 3.12), SQLAlchemy, Pydantic v2 | Async, modular monolith |
 | Auth | JWT (python-jose) + bcrypt | Email + password |
-| OCR | PaddleOCR (optional `requirements-ocr.txt`) | No filename stub; reports unavailable |
+| OCR | PyMuPDF + Tesseract | Embedded PDF text first; scanned pages and images use OCR |
 | LLM | OpenRouter (OpenAI-compatible) | Keep provider keys on the backend; free quotas and model availability vary |
 | Embeddings | Optional sentence-transformers (`requirements-embeddings.txt`) | Real vectors only |
 | Vector store | Qdrant | Persistent local path in dev/test; server + API key in production; no RAM fallback |
@@ -274,10 +274,10 @@ DATABASE_URL=postgresql://user:pass@host:5432/nyayaai
 JWT_SECRET=generate-a-unique-random-secret-at-least-32-characters
 
 # OCR language
-OCR_LANG=en  # hi, ta, te, mr, bn, gu, pa, kn also supported
+OCR_LANG=en  # English is included in the Render Docker image
 ```
 
-For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `openrouter/free` model router for development, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. OCR initialization failures and unreadable/empty OCR are reported as failed document processing; the filename is never treated as extracted text. Legal Q&A starts disabled because registry sources have not completed review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. OCR packages are isolated in `backend/requirements-ocr.txt`; PDF OCR additionally requires system Poppler tools. Embeddings, Qdrant and PDF text extraction packages are isolated in `backend/requirements-embeddings.txt`.
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `openrouter/free` model router for development, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render Blueprint installs Tesseract from `backend/Dockerfile`; English is included. Install additional Tesseract language packs in that Dockerfile before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. Legal Q&A starts disabled because registry sources have not completed review. A qualified reviewer must pin the exact official PDF hash, review date and currentness before running the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Local Qdrant data is persisted at `QDRANT_LOCAL_PATH`; production requires `QDRANT_URL` and `QDRANT_API_KEY` for legal retrieval. Without a reviewed corpus and persistent index, Q&A stays unavailable. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
 
 ---
 
@@ -329,7 +329,7 @@ deploys to Vercel or any Next.js-compatible host.
 │   │   │   ├── tools.py           # /api/tools/workflow + /drafts
 │   │   │   └── schemas.py         # Pydantic schemas
 │   │   ├── services/
-│   │   │   ├── ocr_service.py     # PaddleOCR wrapper
+│   │   │   ├── ocr_service.py     # PDF text extraction + Tesseract OCR
 │   │   │   ├── llm_service.py     # Hugging Face chat-completions client
 │   │   │   ├── embed_service.py   # Embeddings + vector store
 │   │   │   ├── rag_service.py     # RAG + KB seeding
@@ -380,7 +380,7 @@ deploys to Vercel or any Next.js-compatible host.
 - ⬜ Voice input / TTS for accessibility
 - ⬜ DigiLocker integration
 - ⬜ eCourts API integration
-- ⬜ Real PaddleOCR + bge-small embeddings in production
+- ⬜ Additional Tesseract language packs beyond English
 - ⬜ Specialized vertical modules (property, consumer, family, startup)
 
 ### v3 (vision)
