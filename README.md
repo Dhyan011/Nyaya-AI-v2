@@ -35,7 +35,7 @@ The platform does NOT replace lawyers — it acts as an intelligent legal compan
 
 2. **AI Legal Assistant** — Uses reviewed official references and citations when the legal index is ready. Until then, it answers with clearly labeled general information and does not invent citations. OpenRouter availability and free-tier quotas can affect responses.
 
-3. **Workflow Generator** — The API returns validated model output when available, otherwise a clearly labeled template fallback; all timeframes are planning estimates, not legal deadlines.
+3. **Preparation Planner** — Turns a free-text situation or selected case type into a structured plan. It can auto-detect common categories, including road accidents, and uses category-specific templates if the model is unavailable or returns a generic category. Explicit case-type selections take precedence over a model's `other` classification. Fallback steps do not invent deadlines.
 
 4. **Draft Generator** — Render five plain-text templates. Missing fields remain explicit placeholders, original text values are preserved, and each draft carries a preliminary-only advocate-review disclaimer. The UI displays draft text as text, not HTML.
 
@@ -76,7 +76,7 @@ flowchart LR
     direction TB
     ocr["PDF text extraction + Tesseract OCR"]:::aiNode
     analysis["Document analysis<br/>validated structured output"]:::aiNode
-    workflow["Workflow generation<br/>model or labeled fallback"]:::aiNode
+    workflow["Workflow generation<br/>case-aware model or template"]:::aiNode
     review["Reviewed legal sources<br/>allowlist · dated review · hashes"]:::reviewNode
     embeddings["Embeddings<br/>sentence-transformers · optional"]:::aiNode
     retrieval["Evidence checks<br/>freshness · metadata · relevance"]:::reviewNode
@@ -131,7 +131,7 @@ flowchart LR
 | Backend | FastAPI (Python 3.12), SQLAlchemy, Pydantic v2 | Async, modular monolith |
 | Auth | JWT (python-jose) + bcrypt | Email + password |
 | OCR | PyMuPDF + Tesseract | Embedded PDF text first; scanned pages and images use OCR |
-| LLM | OpenRouter (OpenAI-compatible) | Keep provider keys on the backend; free quotas and model availability vary |
+| LLM | OpenAI-compatible API (OpenRouter configured by default) | Hugging Face Router remains supported; keep keys on the backend |
 | Embeddings | Optional sentence-transformers (`requirements-embeddings.txt`) | Real vectors only |
 | Vector store | Qdrant | Persistent local path in dev/test; server + API key in production; no RAM fallback |
 | Drafts | Jinja2 templates | 5 templates shipped |
@@ -160,10 +160,13 @@ flowchart LR
 
 ### Workflow Generator
 - Free-text description → structured workflow
-- Auto-detects case type or accepts hint
+- Auto-detects common categories or accepts an explicit case-type hint; an explicit selection takes precedence over the model's classification
+- Category-specific fallback plans cover road accidents, property, consumer, employment, family, criminal, tax, RTI, and civil matters
+- Unknown situations receive a plan that includes the user's description instead of the same generic summary
 - Validates model-generated step structure, values, and score bounds
-- Fallback templates are returned with `analysis_status: template_fallback`
-- Deadlines are labeled planning estimates, not legally binding dates
+- If the model returns a generic answer or `other` despite a recognized category, the matching fallback is returned with `analysis_status: template_fallback`
+- Fallbacks do not invent deadlines; generated dates are planning estimates, never legal deadlines
+- Editing the description or case type clears the previous result so it cannot be mistaken for a plan for the changed situation
 
 ### Draft Generator
 - 5 templates shipped: RTI Application, Consumer Complaint, Legal Notice, Affidavit, Rental Agreement
@@ -249,10 +252,10 @@ Full interactive docs available at `http://localhost:8000/docs` once backend is 
 Backend reads from `backend/.env`. Key settings:
 
 ```bash
-# Recommended for development: OpenRouter's free Gemma chat model
+# OpenRouter's OpenAI-compatible API
 LLM_API_KEY=your_openrouter_api_key
 LLM_BASE_URL=https://openrouter.ai/api/v1
-LLM_MODEL=google/gemma-4-31b-it:free
+LLM_MODEL=openrouter/free
 
 # Or retain legacy Hugging Face configuration (used when LLM_* is blank)
 HF_TOKEN=hf_your_token_here
@@ -277,7 +280,7 @@ JWT_SECRET=generate-a-unique-random-secret-at-least-32-characters
 OCR_LANG=en  # English is included in the Render Docker image
 ```
 
-For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider; the Render blueprint uses OpenRouter's `google/gemma-4-31b-it:free` model, while existing Hugging Face deployments continue to work. OpenRouter free models are rate-limited and the available model can change; never use free-tier routing for real or sensitive legal documents. Keep all provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render Blueprint installs Tesseract from `backend/Dockerfile`; English is included. Install additional Tesseract language packs in that Dockerfile before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. To enable citation-backed legal answers, a qualified reviewer must pin the exact official PDF hash, review date and currentness, then configure persistent Qdrant and embeddings and run the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Until then, chat falls back to general information, clearly labeled without official citations. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy `JWT_SECRET` (at least 32 characters), and `CORS_ORIGINS` to a JSON array of exact origins. Startup rejects weak production secrets, wildcard CORS, and debug mode. Without `LLM_API_KEY` (or legacy `HF_TOKEN`), model-backed workflows and document analysis are unavailable. `LLM_BASE_URL` and `LLM_MODEL` select an OpenAI-compatible provider. The local example uses OpenRouter's `openrouter/free` router; the Render blueprint pins `google/gemma-4-31b-it:free`. Free model availability and rate limits vary, so use synthetic data with free-tier services and never send sensitive legal documents through them. Keep provider keys in backend secrets, never in `NEXT_PUBLIC_*`. PDFs use embedded text first; scanned pages and images use Tesseract OCR. The Render image installs Tesseract English; install additional language packs before setting `OCR_LANG` to another language. OCR and AI-analysis failures are reported separately; the filename is never treated as extracted text. To enable citation-backed legal answers, a qualified reviewer must pin the exact official PDF hash, review date and currentness, then configure persistent Qdrant and embeddings and run the ingestion command described in [`docs/legal-sources/README.md`](docs/legal-sources/README.md). Until then, chat falls back to general information, clearly labeled without official citations. The app does not fetch statutes at startup and never falls back to process memory. Embedding model dependencies remain optional in `backend/requirements-embeddings.txt`.
 
 ---
 
@@ -330,7 +333,7 @@ deploys to Vercel or any Next.js-compatible host.
 │   │   │   └── schemas.py         # Pydantic schemas
 │   │   ├── services/
 │   │   │   ├── ocr_service.py     # PDF text extraction + Tesseract OCR
-│   │   │   ├── llm_service.py     # Hugging Face chat-completions client
+│   │   │   ├── llm_service.py     # OpenAI-compatible LLM client
 │   │   │   ├── embed_service.py   # Embeddings + vector store
 │   │   │   ├── rag_service.py     # RAG + KB seeding
 │   │   │   ├── doc_intelligence.py
@@ -437,14 +440,15 @@ MIT License — see [LICENSE](LICENSE) file.
 
 ## Acknowledgments
 
-Built with these open-source tools:
+Built with these open-source tools and services:
 - [FastAPI](https://fastapi.tiangolo.com/)
 - [Next.js](https://nextjs.org/)
-- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
-- [HuggingFace Hub](https://huggingface.co/)
+- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract)
+- [PyMuPDF](https://pymupdf.readthedocs.io/)
 - [Qdrant](https://qdrant.tech/)
 - [sentence-transformers](https://www.sbert.net/)
 - [shadcn/ui](https://ui.shadcn.com/)
+- [OpenRouter](https://openrouter.ai/) (optional OpenAI-compatible model provider)
 
 Legal knowledge base content sourced from publicly available Indian legislation
 (RTI Act 2005, Consumer Protection Act 2019, IPC 1860, Indian Easements Act 1882,
